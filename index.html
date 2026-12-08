@@ -815,7 +815,7 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     (function () {
       const SUPABASE_URL = "https://jvmvzmexysifivrjmzfv.supabase.co";
@@ -823,7 +823,9 @@
       const ACCESS_CODE = "2412@#16M2026";
 
       if (window.supabase && typeof window.supabase.createClient === "function") {
-        window.supabaseAuthClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+        const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+        window.supabaseClient = client;
+        window.supabaseAuthClient = client;
       }
 
       const authScreen = document.getElementById("auth-screen");
@@ -865,5 +867,6 @@
       }
     })();
   </script>
+  <script src="js/supabase-client.js"></script>
 </body>
 </html>

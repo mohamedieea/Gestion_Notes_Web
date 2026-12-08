@@ -154,6 +154,7 @@ class DataStore {
   save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      this._syncToCloud();
     } catch (e) {
       console.error("Erreur lors de la sauvegarde :", e);
     }
@@ -273,5 +274,49 @@ class DataStore {
 
     const finalVal = Math.max(0, Math.min(20, baseAvg + (parseFloat(bonus) || 0)));
     return +finalVal.toFixed(2);
+  }
+
+  async syncFromCloud() {
+    if (!window.SupabaseDB || typeof window.SupabaseDB.fetchParametres !== "function") {
+      return false;
+    }
+    try {
+      const params = await window.SupabaseDB.fetchParametres();
+      if (params && params.etat_gestion_notes) {
+        const cloudState = JSON.parse(params.etat_gestion_notes);
+        if (cloudState && cloudState.config) {
+          this.state = {
+            config: { ...DEFAULT_CONFIG, ...cloudState.config },
+            dictionnaire_seances:
+              Array.isArray(cloudState.dictionnaire_seances) && cloudState.dictionnaire_seances.length
+                ? cloudState.dictionnaire_seances
+                : [...DEFAULT_DICTIONNAIRE_SEANCES],
+            students: cloudState.students || {},
+            cahier_journal: cloudState.cahier_journal || [],
+            massar_meta: cloudState.massar_meta || {}
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn("Lecture Supabase impossible, cache local conservé :", err);
+    }
+    return false;
+  }
+
+  async _syncToCloud() {
+    if (!window.SupabaseDB || typeof window.SupabaseDB.setParametre !== "function") {
+      return;
+    }
+    try {
+      await window.SupabaseDB.setParametre(
+        "etat_gestion_notes",
+        JSON.stringify(this.state),
+        "État complet de l'application Gestion Notes"
+      );
+    } catch (err) {
+      console.warn("Synchronisation Supabase différée :", err);
+    }
   }
 }

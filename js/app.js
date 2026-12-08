@@ -19,6 +19,16 @@ class AppController {
     this.initDOM();
     this.bindEvents();
     this.refreshAllViews();
+    this._initCloudSync();
+  }
+
+  async _initCloudSync() {
+    if (this.store && typeof this.store.syncFromCloud === "function") {
+      const synced = await this.store.syncFromCloud();
+      if (synced) {
+        this.refreshAllViews();
+      }
+    }
   }
 
   initDOM() {
