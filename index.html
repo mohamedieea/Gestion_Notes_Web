@@ -807,6 +807,20 @@
       </div>
     </div>
   </div>
+<!-- Supabase SDK & Configuration -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  window.SUPABASE_CONFIG = {
+    url: "https://VOTRE-PROJECT-REF.supabase.co",
+    anonKey: "VOTRE_CLE_ANON_PUBLIQUE"
+  };
+  window.supabaseClient = window.supabase.createClient(
+    window.SUPABASE_CONFIG.url,
+    window.SUPABASE_CONFIG.anonKey
+  );
+</script>
+<script src="js/supabase-client.js"></script>
+
 </body>
 
 </html>
