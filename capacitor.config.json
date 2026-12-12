@@ -1,0 +1,6 @@
+{
+  "appId": "com.gestion.notes",
+  "appName": "Gestion Notes",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
