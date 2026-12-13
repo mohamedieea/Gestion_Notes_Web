@@ -1,34 +1,15 @@
 import os
-import shutil
 import json
 
-def setup_project_cloud():
-    print("--- Démarrage de la configuration (Mode Cloud GitHub) ---")
+def setup_online_apk():
+    print("--- Configuration de l'APK connecté à GitHub Pages ---")
 
-    # 1. Créer le dossier www et copier les fichiers web utiles
+    # 1. Créer un dossier www minimal (requis par Capacitor lors du build)
     os.makedirs("www", exist_ok=True)
-    
-    excluded_files = {
-        "package.json", "package-lock.json", "capacitor.config.json",
-        "setup_env.py", "fix.py", "BUILD.py", "PYTHON.py", "README.md"
-    }
-    web_extensions = (".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".json", ".webmanifest")
+    with open(os.path.join("www", "index.html"), "w", encoding="utf-8") as f:
+        f.write("<!DOCTYPE html><html><body>Chargement de Gestion Notes...</body></html>")
 
-    for item in os.listdir("."):
-        if os.path.isfile(item) and item not in excluded_files and item.endswith(web_extensions):
-            shutil.copy2(item, os.path.join("www", item))
-            print(f"Fichier copié vers www/ : {item}")
-
-    web_folders = ["css", "js", "img", "images", "assets", "fonts"]
-    for folder in web_folders:
-        if os.path.isdir(folder):
-            dest = os.path.join("www", folder)
-            if os.path.exists(dest):
-                shutil.rmtree(dest)
-            shutil.copytree(folder, dest)
-            print(f"Dossier copié vers www/ : {folder}")
-
-    # 2. Créer package.json directement (sans appel à npm)
+    # 2. Créer package.json
     package_data = {
         "name": "gestion-notes",
         "version": "1.0.0",
@@ -42,18 +23,20 @@ def setup_project_cloud():
     }
     with open("package.json", "w", encoding="utf-8") as f:
         json.dump(package_data, f, indent=2)
-    print("Fichier package.json créé.")
 
-    # 3. Générer capacitor.config.json
+    # 3. Configurer capacitor.config.json avec le lien GitHub Pages exact
     config = {
         "appId": "com.gestion.notes",
         "appName": "Gestion Notes",
         "webDir": "www",
-        "bundledWebRuntime": False
+        "bundledWebRuntime": False,
+        "server": {
+            "url": "https://mohamedieea.github.io/Gestion_Notes_Web/",
+            "cleartext": True
+        }
     }
     with open("capacitor.config.json", "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
-    print("Fichier capacitor.config.json créé.")
 
     # 4. Créer .gitignore
     gitignore_content = """node_modules/
@@ -63,7 +46,6 @@ android/
 """
     with open(".gitignore", "w", encoding="utf-8") as f:
         f.write(gitignore_content)
-    print("Fichier .gitignore créé.")
 
     # 5. Créer le workflow GitHub Actions (.github/workflows/build-apk.yml)
     os.makedirs(os.path.join(".github", "workflows"), exist_ok=True)
@@ -92,12 +74,6 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Sync web files to www
-        run: |
-          mkdir -p www
-          cp -r *.html www/ 2>/dev/null || true
-          cp -r css js img images assets fonts www/ 2>/dev/null || true
-
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
@@ -121,10 +97,8 @@ jobs:
     workflow_path = os.path.join(".github", "workflows", "build-apk.yml")
     with open(workflow_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(workflow_yml)
-    print(f"Workflow GitHub Actions créé : {workflow_path}")
 
-    print("\n--- Terminé avec succès ! ---")
-    print("Ouvrez maintenant GitHub Desktop, faites 'Commit to main' puis 'Push origin'.")
+    print("Configuration terminée ! Lancez maintenant Commit et Push sur GitHub Desktop.")
 
 if __name__ == "__main__":
-    setup_project_cloud()
+    setup_online_apk()

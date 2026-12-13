@@ -23,12 +23,6 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Sync web files to www
-        run: |
-          mkdir -p www
-          cp -r *.html www/ 2>/dev/null || true
-          cp -r css js img images assets fonts www/ 2>/dev/null || true
-
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
