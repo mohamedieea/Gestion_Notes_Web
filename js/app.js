@@ -22,14 +22,35 @@ class AppController {
     this._initCloudSync();
   }
 
+  // ==================== PATCH 3 : préservation quiz_config au cloud sync ====================
   async _initCloudSync() {
     if (this.store && typeof this.store.syncFromCloud === "function") {
+      // On mémorise l'état local de quiz_config AVANT le sync
+      const quizBefore = this.store.state.quiz_config
+        ? { ...this.store.state.quiz_config }
+        : null;
+
       const synced = await this.store.syncFromCloud();
+
       if (synced) {
+        // Si le cloud n'a pas fourni de quiz_config valide (active booléen), on restaure le local
+        const quizAfter = this.store.state.quiz_config;
+        const hasValidQuiz =
+          quizAfter && typeof quizAfter.active === "boolean";
+
+        if (!hasValidQuiz && quizBefore) {
+          console.log(
+            "[SYNC] cloud sans quiz_config valide — restauration locale conservée"
+          );
+          this.store.state.quiz_config = quizBefore;
+          try { this.store.save(); } catch (e) {}
+        }
+
         this.refreshAllViews();
       }
     }
   }
+  // ==================== FIN PATCH 3 ====================
 
   initDOM() {
     const today = new Date().toISOString().split("T")[0];
@@ -123,7 +144,6 @@ class AppController {
       const el = document.getElementById(id);
       if (el) el.addEventListener("click", handleExportMassarAll);
     });
-
 
     document.getElementById("dash-btn-afficher").addEventListener("click", () => this.renderDashboardNotes());
     document.getElementById("dash-semester-select").addEventListener("change", () => this.renderDashboardNotes());
@@ -308,9 +328,7 @@ class AppController {
       if (res.status === "EXISTS") {
         if (
           confirm(
-            `Une séance existe déjà pour ${cls} à la date du ${date} ("${res.existing.titre}").
-
-Voulez-vous MODIFIER cette séance existante ?`
+            `Une séance existe déjà pour ${cls} à la date du ${date} ("${res.existing.titre}").\n\nVoulez-vous MODIFIER cette séance existante ?`
           )
         ) {
           this.store.addOrUpdateSeanceUniquePerDate(entry, true);
@@ -358,12 +376,9 @@ Voulez-vous MODIFIER cette séance existante ?`
       this.selectedCahierStudentNums.clear();
       const recordedNums = Array.isArray(latest.absents_nums) ? latest.absents_nums : [];
 
-      recordedNums.forEach((num) => {
-        this.selectedCahierStudentNums.add(num);
-        const stu = students[num - 1];
-        if (stu && latest.date) {
-          stu.absences = stu.absences || [];
-          if (!stu.absences.includes(latest.date)) stu.absences.push(latest.date);
+      students.forEach((stu, i) => {
+        if ((stu.absences || []).includes(latest.date)) {
+          this.selectedCahierStudentNums.add(i + 1);
         }
       });
 
@@ -531,7 +546,6 @@ Voulez-vous MODIFIER cette séance existante ?`
     document.getElementById("btn-tp-retour").addEventListener("click", () => this.switchTab("dashboard"));
 
     // ==================== 6. STATISTIQUES ====================
-    // ==================== 6. STATISTIQUES ====================
     document.querySelectorAll(".stats-subtab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.statsTab;
@@ -682,6 +696,71 @@ Voulez-vous MODIFIER cette séance existante ?`
       e.target.value = "";
     });
 
+    // ==================== 8. GESTION AUTO-ÉVALUATION (PROF) ====================
+    // ==================== PATCH 1 : sync vers gn_quiz_multi_config_v1 / gn_quiz_profiles_local_v1 ====================
+    const formQuizAdmin = document.getElementById("form-quiz-admin");
+    if (formQuizAdmin) {
+      formQuizAdmin.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const newCfg = {
+          active: document.getElementById("qa-active").value === "true",
+          titre: document.getElementById("qa-titre").value.trim() || "Auto-évaluation Informatique",
+          semestre: document.getElementById("qa-semestre").value,
+          colonne: document.getElementById("qa-colonne").value,
+          date_debut: document.getElementById("qa-date-debut").value,
+          date_fin: document.getElementById("qa-date-fin").value,
+          max_essais: parseInt(document.getElementById("qa-max-essais").value, 10) || 3,
+          lien_quiz: document.getElementById("qa-lien-quiz").value.trim() || "www/systeme/index.html"
+        };
+
+        // Écriture dans le store principal (comportement inchangé)
+        this.store.state.quiz_config = newCfg;
+        this.store.save();
+
+        // 🔑 SYNC vers les clés externes lues par eleve.html / éditeur de quiz
+        try {
+          const multiKey = "gn_quiz_multi_config_v1";
+          const multi = JSON.parse(localStorage.getItem(multiKey) || "{}");
+          multi.systeme = {
+            ...(multi.systeme || {}),
+            active: newCfg.active,
+            titre: newCfg.titre,
+            semestre: newCfg.semestre,
+            colonne: newCfg.colonne,
+            debut: newCfg.date_debut,
+            fin: newCfg.date_fin,
+            max_essais: newCfg.max_essais,
+            lien_quiz: newCfg.lien_quiz
+          };
+          localStorage.setItem(multiKey, JSON.stringify(multi));
+
+          const profKey = "gn_quiz_profiles_local_v1";
+          const prof = JSON.parse(localStorage.getItem(profKey) || "{}");
+          prof.systeme = {
+            ...(prof.systeme || {}),
+            "qa-active": String(newCfg.active),
+            "qa-titre": newCfg.titre,
+            "qa-semestre": newCfg.semestre,
+            "qa-colonne": newCfg.colonne,
+            "qa-date-debut": newCfg.date_debut,
+            "qa-date-fin": newCfg.date_fin,
+            "qa-max-essais": String(newCfg.max_essais),
+            "qa-lien-quiz": newCfg.lien_quiz
+          };
+          localStorage.setItem(profKey, JSON.stringify(prof));
+        } catch (err) {
+          console.warn("[SYNC QUIZ] erreur sync clés externes:", err);
+        }
+
+        // Force le re-render immédiat pour éviter toute valeur périmée
+        this.renderQuizAdminForm();
+
+        this.showToast("✅ Paramètres de l'auto-évaluation enregistrés et synchronisés.");
+      });
+    }
+    // ==================== FIN PATCH 1 ====================
+
     document.getElementById("btn-reset-demo").addEventListener("click", () => {
       if (confirm("Réinitialiser avec 10 classes vierges (TCSF-1 à TCSF-10) ?")) {
         this.store.reset();
@@ -706,6 +785,7 @@ Voulez-vous MODIFIER cette séance existante ?`
     this.renderTpRoomGrid();
     this.renderStats();
     this.renderParamsForm();
+    this.renderQuizAdminForm();
   }
 
   syncCahierDateMode() {
@@ -1074,6 +1154,7 @@ Voulez-vous MODIFIER cette séance existante ?`
     tbody.querySelectorAll(".btn-del-journal").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = Number(btn.dataset.id);
+        if (!confirm("Supprimer cette séance ?")) return;
         this.store.state.cahier_journal = this.store.state.cahier_journal.filter((x) => x.id !== id);
         this.store.save();
         this.syncCahierDateMode();
@@ -1682,6 +1763,101 @@ Voulez-vous MODIFIER cette séance existante ?`
     document.getElementById("dict-titre-input").value = item ? item.titre : "";
     document.getElementById("dict-contenu-textarea").value = item ? item.contenu : "";
   }
+
+  // ==================== PATCH 2 : lecture multi-sources (store + multi + profils) ====================
+  renderQuizAdminForm() {
+    // Source 1 : le store principal
+    const storeCfg = (this.store && this.store.state && this.store.state.quiz_config) || {};
+
+    // Source 2 : gn_quiz_multi_config_v1 (lue par eleve.html)
+    let multiCfg = null;
+    try {
+      const raw = localStorage.getItem("gn_quiz_multi_config_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.systeme) multiCfg = parsed.systeme;
+      }
+    } catch (e) {}
+
+    // Source 3 : gn_quiz_profiles_local_v1 (backup formulaire)
+    let profCfg = null;
+    try {
+      const raw = localStorage.getItem("gn_quiz_profiles_local_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.systeme) profCfg = parsed.systeme;
+      }
+    } catch (e) {}
+
+    // Priorité : store si booléen explicite, sinon multi, sinon prof, sinon défaut
+    const pickActive = () => {
+      if (typeof storeCfg.active === "boolean") return storeCfg.active;
+      if (multiCfg && typeof multiCfg.active === "boolean") return multiCfg.active;
+      if (profCfg && typeof profCfg["qa-active"] === "string") {
+        return profCfg["qa-active"] === "true";
+      }
+      return true;
+    };
+
+    const activeVal = pickActive();
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined && val !== null) el.value = String(val);
+    };
+
+    setVal("qa-active", activeVal ? "true" : "false");
+    setVal(
+      "qa-titre",
+      storeCfg.titre ||
+        (multiCfg && multiCfg.titre) ||
+        (profCfg && profCfg["qa-titre"]) ||
+        "Auto-évaluation Informatique (TC)"
+    );
+    setVal(
+      "qa-semestre",
+      storeCfg.semestre ||
+        (multiCfg && multiCfg.semestre) ||
+        (profCfg && profCfg["qa-semestre"]) ||
+        "S1"
+    );
+    setVal(
+      "qa-colonne",
+      storeCfg.colonne ||
+        (multiCfg && multiCfg.colonne) ||
+        (profCfg && profCfg["qa-colonne"]) ||
+        "activite"
+    );
+    setVal(
+      "qa-date-debut",
+      storeCfg.date_debut ||
+        (multiCfg && multiCfg.debut) ||
+        (profCfg && profCfg["qa-date-debut"]) ||
+        ""
+    );
+    setVal(
+      "qa-date-fin",
+      storeCfg.date_fin ||
+        (multiCfg && multiCfg.fin) ||
+        (profCfg && profCfg["qa-date-fin"]) ||
+        ""
+    );
+    setVal(
+      "qa-max-essais",
+      storeCfg.max_essais ||
+        (multiCfg && multiCfg.max_essais) ||
+        (profCfg && profCfg["qa-max-essais"]) ||
+        3
+    );
+    setVal(
+      "qa-lien-quiz",
+      storeCfg.lien_quiz ||
+        (multiCfg && multiCfg.lien_quiz) ||
+        (profCfg && profCfg["qa-lien-quiz"]) ||
+        "www/systeme/index.html"
+    );
+  }
+  // ==================== FIN PATCH 2 ====================
 }
 
 document.addEventListener("DOMContentLoaded", () => {

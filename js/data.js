@@ -20,6 +20,7 @@ const DEFAULT_CONFIG = {
   ],
   nb_postes_tp: 21
 };
+
 // ==============================================================================
 // DICTIONNAIRE OFFICIEL DES SÉANCES (Troncs Communs - 4 Modules, 1 séance = 1h)
 // ==============================================================================
@@ -64,7 +65,7 @@ const DEFAULT_DICTIONNAIRE_SEANCES = [
   { id: "M2-TB-S5", module: "Module 2 : Les logiciels", titre: "Tableur (1h) — Séance 5/6", contenu: "Représentation graphique." },
   { id: "M2-TB-S6", module: "Module 2 : Les logiciels", titre: "Tableur (1h) — Séance 6/6", contenu: "TP de synthèse sur tableur." },
   { id: "M2-EV-F1", module: "Module 2 : Les logiciels", titre: "Évaluation formative — Module 2 (1h)", contenu: "Entraînement sur machine." },
-  { id: "M2-EV-S1", module: "Module 2 : Les logiciels", titre: "Évaluation sommative — Module 2 (1h)", connexe: "Épreuve pratique." },
+  { id: "M2-EV-S1", module: "Module 2 : Les logiciels", titre: "Évaluation sommative — Module 2 (1h)", contenu: "Épreuve pratique." },
 
   // ============================================================================
   // MODULE 3 : ALGORITHMIQUE ET PROGRAMMATION (16h cours + 2h éval = 18h)
@@ -109,7 +110,22 @@ const DEFAULT_DICTIONNAIRE_SEANCES = [
   { id: "M4-EV-S1", module: "Module 4 : Réseaux et Internet", titre: "Évaluation sommative — Module 4 (1h)", contenu: "Épreuve finale." }
 ];
 
-
+function parseCloudJson(raw, fallback = null) {
+  let current = raw;
+  for (let i = 0; i < 4; i++) {
+    if (current === null || current === undefined) return fallback;
+    if (typeof current === "object") return current;
+    if (typeof current !== "string") return fallback;
+    const trimmed = current.trim();
+    if (!trimmed || trimmed === "[object Object]") return fallback;
+    try {
+      current = JSON.parse(trimmed);
+    } catch {
+      return fallback;
+    }
+  }
+  return typeof current === "object" ? current : fallback;
+}
 
 function createEmptySemNotes() {
   return { cc1: "", cc2: "", activite: "", cahier: "", cc3: "", cc4: "", tp: "" };
@@ -123,8 +139,8 @@ class DataStore {
   load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
+      const parsed = parseCloudJson(raw, null);
+      if (parsed && typeof parsed === "object") {
         return {
           config: { ...DEFAULT_CONFIG, ...(parsed.config || {}) },
           dictionnaire_seances:
@@ -132,7 +148,9 @@ class DataStore {
               ? parsed.dictionnaire_seances
               : [...DEFAULT_DICTIONNAIRE_SEANCES],
           students: parsed.students || {},
-          cahier_journal: parsed.cahier_journal || []
+          cahier_journal: parsed.cahier_journal || [],
+          massar_meta: parsed.massar_meta || {},
+          quiz_config: parsed.quiz_config || {}
         };
       }
     } catch (e) {
@@ -143,7 +161,9 @@ class DataStore {
       config: { ...DEFAULT_CONFIG },
       dictionnaire_seances: [...DEFAULT_DICTIONNAIRE_SEANCES],
       students: {},
-      cahier_journal: []
+      cahier_journal: [],
+      massar_meta: {},
+      quiz_config: {}
     };
     DEFAULT_CONFIG.classes.forEach((cls) => {
       initial.students[cls] = [];
@@ -158,6 +178,21 @@ class DataStore {
     } catch (e) {
       console.error("Erreur lors de la sauvegarde :", e);
     }
+  }
+
+  // Sauvegarde explicite, avec confirmation Supabase (ne change pas save()).
+  async saveAndSync() {
+    if (!window.SupabaseDB || typeof window.SupabaseDB.setParametre !== "function") {
+      throw new Error("Connexion Supabase indisponible.");
+    }
+    const snapshot = JSON.stringify(this.state);
+    await window.SupabaseDB.setParametre(
+      "etat_gestion_notes",
+      snapshot,
+      "État complet de l'application Gestion Notes"
+    );
+    localStorage.setItem(STORAGE_KEY, snapshot);
+    return true;
   }
 
   reset() {
@@ -221,10 +256,6 @@ class DataStore {
     return this.state.cahier_journal.find((x) => x.classe === className && x.date === date) || null;
   }
 
-  /**
-   * 1 seule séance par date et par classe :
-   * Si la séance existe déjà à cette date, renvoie { status: "EXISTS" } sauf si forceModify = true.
-   */
   addOrUpdateSeanceUniquePerDate(entry, forceModify = false) {
     const existingIdx = this.state.cahier_journal.findIndex(
       (x) => x.classe === entry.classe && x.date === entry.date
@@ -282,22 +313,21 @@ class DataStore {
     }
     try {
       const params = await window.SupabaseDB.fetchParametres();
-      if (params && params.etat_gestion_notes) {
-        const cloudState = JSON.parse(params.etat_gestion_notes);
-        if (cloudState && cloudState.config) {
-          this.state = {
-            config: { ...DEFAULT_CONFIG, ...cloudState.config },
-            dictionnaire_seances:
-              Array.isArray(cloudState.dictionnaire_seances) && cloudState.dictionnaire_seances.length
-                ? cloudState.dictionnaire_seances
-                : [...DEFAULT_DICTIONNAIRE_SEANCES],
-            students: cloudState.students || {},
-            cahier_journal: cloudState.cahier_journal || [],
-            massar_meta: cloudState.massar_meta || {}
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
-          return true;
-        }
+      const cloudState = parseCloudJson(params?.etat_gestion_notes, null);
+      if (cloudState && cloudState.config) {
+        this.state = {
+          config: { ...DEFAULT_CONFIG, ...cloudState.config },
+          dictionnaire_seances:
+            Array.isArray(cloudState.dictionnaire_seances) && cloudState.dictionnaire_seances.length
+              ? cloudState.dictionnaire_seances
+              : [...DEFAULT_DICTIONNAIRE_SEANCES],
+          students: cloudState.students || {},
+          cahier_journal: cloudState.cahier_journal || [],
+          massar_meta: cloudState.massar_meta || {},
+          quiz_config: cloudState.quiz_config || {}
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+        return true;
       }
     } catch (err) {
       console.warn("Lecture Supabase impossible, cache local conservé :", err);

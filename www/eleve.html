@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espace Élève — Lycée Ibn Al-Yassamine</title>
+  <link rel="icon" href="data:," />
+  <script src="js/supabase.min.js"></script>
+  <script>
+    (function () {
+      const SUPABASE_URL = "https://jvmvzmexysifivrlmqfm.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_dSf-6hXaFtJXB6eOC6EUsQ_uHxbYnB6";
+      if (window.supabase && typeof window.supabase.createClient === "function") {
+        const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false }
+        });
+        window.supabaseClient = client;
+        window.supabaseAuthClient = client;
+      }
+    })();
+  </script>
+  <script src="js/supabase-client.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body { margin: 0; background: #0f172a; color: #1e293b; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .box { background: #fff; width: 100%; max-width: 960px; border-radius: 12px; padding: 24px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }
+    .header { background: #1e3a8a; color: #fff; padding: 14px 18px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .header h2 { margin: 0; font-size: 1.15rem; }
+    .btn { padding: 10px 16px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.92rem; }
+    .btn-blue { background: #2563eb; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-red { background: #ef4444; color: #fff; }
+    .btn-slate { background: #475569; color: #fff; }
+    .btn-outline { background: transparent; color: #1e3a8a; border: 1px solid #1e3a8a; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .input-field { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; margin-top: 6px; }
+    .alert { padding: 12px 15px; border-radius: 8px; margin: 14px 0; font-weight: 600; }
+    .alert-warn { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
+    .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
+    .notes-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin: 14px 0; }
+    .note-pill { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; text-align: center; }
+    .note-pill small { display: block; color: #64748b; font-weight: bold; }
+    .note-pill strong { font-size: 1.15rem; color: #0f172a; }
+    .quiz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; }
+    .quiz-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; background: #f8fafc; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .quiz-card.active-card { border-color: #2563eb; background: #eff6ff; }
+    .quiz-card h3 { margin: 0 0 6px; font-size: 1rem; color: #0f172a; }
+    .quiz-meta { font-size: 0.84rem; color: #475569; line-height: 1.45; }
+    .quiz-meta .link-preview { font-family: monospace; font-size: 0.75rem; color: #1e40af; word-break: break-all; background: #dbeafe; padding: 2px 6px; border-radius: 4px; display: inline-block; margin-top: 4px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; margin-bottom: 6px; }
+    .badge-col { background: #dbeafe; color: #1d4ed8; }
+    .badge-done { background: #dcfce7; color: #166534; }
+    .quiz-runner-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; margin-top: 14px; }
+    .quiz-runner-bar .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    iframe { width: 100%; height: 620px; border: 1px solid #cbd5e1; border-radius: 8px; margin-top: 8px; background: #fff; }
+    .protocol-warning { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 12px 15px; border-radius: 8px; margin: 14px 0; font-size: 0.88rem; }
+  </style>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/pro.css">
+</head>
+<body>
+  <div class="box">
+    <div id="login-view" style="max-width:400px; margin:auto; text-align:center;">
+      <h2 style="color:#1e3a8a; margin-top:0;">🎓 Espace Élève — Informatique</h2>
+      <p style="color:#64748b; font-size:0.9rem;">Lycée Ibn Al-Yassamine | Année 2026/2027</p>
+      <div style="text-align:left; margin:16px 0;">
+        <label style="font-weight:600;">Code Massar (Mot de passe) :</label>
+        <input type="text" id="massar-input" class="input-field" placeholder="Ex: S171058599" autocomplete="off" />
+      </div>
+      <button class="btn btn-blue" style="width:100%;" onclick="seConnecterEleve()">Entrer</button>
+      <p id="login-status" style="color:#dc2626; font-weight:600; margin-top:12px;"></p>
+      <p id="protocol-warning-login" style="display:none;" class="protocol-warning"></p>
+    </div>
+
+    <div id="student-view" style="display:none;">
+      <div class="header">
+        <div>
+          <h2 id="st-fullname">Élève</h2>
+          <small id="st-meta" style="color:#dbeafe;"></small>
+        </div>
+        <button class="btn btn-red" onclick="location.reload()">Quitter</button>
+      </div>
+
+      <div id="protocol-warning-student" class="protocol-warning" style="display:none;">
+        ⚠️ <strong>Mode fichier local détecté (<code>file://</code>).</strong> Chrome bloque le chargement des iframes en mode local.
+        <br/>👉 <strong>Solution :</strong> ouvrez un terminal dans le dossier du projet et lancez <code>python -m http.server 8000</code>, puis allez sur <code>http://localhost:8000/eleve.html</code>.
+      </div>
+
+      <div class="notes-bar" id="st-notes-bar"></div>
+      <div id="eval-status-zone"></div>
+      <div class="quiz-grid" id="quiz-list-zone"></div>
+
+      <div id="quiz-container" style="display:none;">
+        <div class="quiz-runner-bar">
+          <span id="active-quiz-banner">Quiz en cours</span>
+          <div class="actions">
+            <button type="button" class="btn btn-outline" style="background:#fff; color:#0f172a;" onclick="ouvrirQuizNouvelOnglet()">↗ Ouvrir dans un onglet</button>
+            <button type="button" class="btn btn-slate" onclick="fermerQuizActif()">Fermer l'aperçu</button>
+          </div>
+        </div>
+        <iframe id="quiz-frame" src="about:blank"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       CONSTANTES & ÉTAT GLOBAL
+       ============================================================ */
+    const STORAGE_KEY    = "gestion_notes_ibn_alyassamine_v8";
+    const MULTI_LOCAL_KEY = "gn_quiz_multi_config_v1";
+    const MULTI_CLOUD_KEY = "quiz_multi_config_v1";
+    const PROFILES_KEY    = "gn_quiz_profiles_local_v1";
+
+    const DEFAULT_QUIZ_META = {
+      systeme:  { label: "Système d'exploitation", link: "www/systeme/index.html" },
+      word:     { label: "Microsoft Word",         link: "www/qcm-word/1/qcm1.html" },
+      excel:    { label: "Microsoft Excel",        link: "www/qcm-excel/1/qcm1.html" },
+      "word-1": { label: "Word — Quiz 1",          link: "www/qcm-word/1/qcm1.html" },
+      "word-2": { label: "Word — Quiz 2",          link: "www/qcm-word/2/qcm2.html" },
+      "word-3": { label: "Word — Quiz 3",          link: "www/qcm-word/3/qcm3.html" },
+      "word-4": { label: "Word — Quiz 4",          link: "www/qcm-word/4/qcm4.html" },
+      "word-5": { label: "Word — Quiz 5",          link: "www/qcm-word/5/qcm5.html" },
+      "word-6": { label: "Word — Quiz 6",          link: "www/qcm-word/6/qcm6.html" },
+      "excel-1": { label: "Excel — Quiz 1",        link: "www/qcm-excel/1/qcm1.html" },
+      "excel-2": { label: "Excel — Quiz 2",        link: "www/qcm-excel/2/qcm2.html" },
+      "excel-3": { label: "Excel — Quiz 3",        link: "www/qcm-excel/3/qcm3.html" },
+      "excel-4": { label: "Excel — Quiz 4",        link: "www/qcm-excel/4/qcm4.html" },
+      "excel-5": { label: "Excel — Quiz 5",        link: "www/qcm-excel/5/qcm5.html" },
+      "excel-6": { label: "Excel — Quiz 6",        link: "www/qcm-excel/6/qcm6.html" }
+    };
+
+    let appState          = null;
+    let currentClass      = "";
+    let currentStudent    = null;
+    let activeQuizKey     = null;
+    let activeQuizResolvedUrl = "";
+    let activeQuizAttemptToken = "";
+    let lastRecordedAttemptSig = "";
+
+    /* ============================================================
+       UTILITAIRES
+       ============================================================ */
+    function parseDateSafe(val) {
+      if (!val) return null;
+      if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+      const s = String(val).trim();
+      if (!s) return null;
+      // Format FR : DD/MM/YYYY [HH:mm[:ss]]
+      const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+      if (m) {
+        const d = new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+        return isNaN(d.getTime()) ? null : d;
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function inferQuizMeta(key, lienRaw) {
+      const url = (lienRaw || "").trim();
+      const mWord = url.match(/qcm-word\/(\d+)\//i);
+      if (mWord) {
+        const n = mWord[1];
+        return { label: `Word — Quiz ${n}`, link: url || `www/qcm-word/${n}/qcm${n}.html` };
+      }
+      const mExcel = url.match(/qcm-excel\/(\d+)\//i);
+      if (mExcel) {
+        const n = mExcel[1];
+        return { label: `Excel — Quiz ${n}`, link: url || `www/qcm-excel/${n}/qcm${n}.html` };
+      }
+      if (/systeme/i.test(url) || /systeme/i.test(key)) {
+        return { label: "Système d'exploitation", link: url || "www/systeme/index.html" };
+      }
+      if (DEFAULT_QUIZ_META[key]) {
+        return { label: DEFAULT_QUIZ_META[key].label, link: url || DEFAULT_QUIZ_META[key].link };
+      }
+      const mKey = String(key || "").match(/^(word|excel)[-_]?(\d+)$/i);
+      if (mKey) {
+        const fam = mKey[1].toLowerCase();
+        const n = mKey[2];
+        return {
+          label: `${fam === "word" ? "Word" : "Excel"} — Quiz ${n}`,
+          link: url || `www/qcm-${fam}/${n}/qcm${n}.html`
+        };
+      }
+      return { label: key || "Quiz", link: url || "www/systeme/index.html" };
+    }
+
+    function normaliserLienQuiz(lien, fallbackKey) {
+      const url = (lien || "").trim();
+      if (url && url !== "index.html" && url !== "index_2.html") return url;
+      return inferQuizMeta(fallbackKey, "").link;
+    }
+
+    function isFileProtocol() { return window.location.protocol === "file:"; }
+
+    function afficherAvertissementProtocol() {
+      const msg = `⚠️ Mode fichier local détecté. Lancez un serveur HTTP : <code>python -m http.server 8000</code> puis ouvrez <code>http://localhost:8000/eleve.html</code>`;
+      const warnLogin = document.getElementById("protocol-warning-login");
+      if (warnLogin && isFileProtocol()) { warnLogin.innerHTML = msg; warnLogin.style.display = "block"; }
+      const warnStudent = document.getElementById("protocol-warning-student");
+      if (warnStudent && isFileProtocol()) { warnStudent.style.display = "block"; }
+    }
+
+    function safeJsonParse(value, label) {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "object") return value;
+      if (typeof value === "string") {
+        try { return JSON.parse(value); }
+        catch (e) { console.warn(`[ELEVE] JSON invalide pour "${label}":`, e.message); return null; }
+      }
+      return null;
+    }
+
+    /* ============================================================
+       PERSISTANCE (local + Supabase)
+       ============================================================ */
+    function mergeStudentEssays(cloudStudent, localStudent) {
+      if (!localStudent) return cloudStudent;
+      const cloudMap = cloudStudent.quiz_essais_by_quiz || {};
+      const localMap = localStudent.quiz_essais_by_quiz || {};
+      const keys = new Set([...Object.keys(cloudMap), ...Object.keys(localMap)]);
+      const mergedMap = {};
+      keys.forEach((k) => {
+        const cArr = Array.isArray(cloudMap[k]) ? cloudMap[k] : [];
+        const lArr = Array.isArray(localMap[k]) ? localMap[k] : [];
+        mergedMap[k] = lArr.length > cArr.length ? lArr : cArr;
+      });
+      cloudStudent.quiz_essais_by_quiz = mergedMap;
+
+      const cFlat = Array.isArray(cloudStudent.quiz_essais) ? cloudStudent.quiz_essais : [];
+      const lFlat = Array.isArray(localStudent.quiz_essais) ? localStudent.quiz_essais : [];
+      if (lFlat.length > cFlat.length) {
+        cloudStudent.quiz_essais = lFlat;
+        cloudStudent.notes = localStudent.notes || cloudStudent.notes;
+      }
+      return cloudStudent;
+    }
+
+    async function chargerBaseDonnees() {
+      let localState = null;
+      try {
+        const rawLocal = localStorage.getItem(STORAGE_KEY);
+        if (rawLocal) localState = safeJsonParse(rawLocal, "localStorage");
+      } catch (e) {}
+
+      if (window.SupabaseDB && typeof window.SupabaseDB.fetchParametres === "function") {
+        try {
+          const params = await window.SupabaseDB.fetchParametres();
+
+          if (params && params.etat_gestion_notes) {
+            const cloudState = safeJsonParse(params.etat_gestion_notes, "etat_gestion_notes");
+            if (cloudState && cloudState.students) {
+              if (localState && localState.students) {
+                for (const [cls, list] of Object.entries(cloudState.students)) {
+                  if (!Array.isArray(list) || !localState.students[cls]) continue;
+                  list.forEach((st, idx) => {
+                    const locSt = localState.students[cls].find((x) => x.matricule === st.matricule);
+                    if (locSt) list[idx] = mergeStudentEssays(st, locSt);
+                  });
+                }
+              }
+              appState = cloudState;
+            }
+          }
+
+          if (params && params[MULTI_CLOUD_KEY]) {
+            const multiCloud = safeJsonParse(params[MULTI_CLOUD_KEY], MULTI_CLOUD_KEY);
+            if (multiCloud && typeof multiCloud === "object") {
+              appState = appState || {};
+              appState.quiz_multi_config = multiCloud;
+              try { localStorage.setItem(MULTI_LOCAL_KEY, JSON.stringify(multiCloud)); } catch (e) {}
+            }
+          }
+
+          if (appState) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+            return;
+          }
+        } catch (e) {
+          console.warn("Lecture Cloud indisponible, utilisation du cache local :", e);
+        }
+      }
+
+      if (localState) appState = localState;
+    }
+
+    async function sauvegarderBaseDonnees() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+      if (window.SupabaseDB && typeof window.SupabaseDB.setParametre === "function") {
+        try {
+          await window.SupabaseDB.setParametre(
+            "etat_gestion_notes",
+            JSON.stringify(appState),
+            "État complet de l'application Gestion Notes"
+          );
+        } catch (e) { console.error("Erreur sync Supabase :", e); }
+      }
+    }
+
+    /* ============================================================
+       CONFIGURATION DES QUIZ
+       ============================================================ */
+    function parseBoolStrict(val) {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === "boolean") return val;
+      const s = String(val).trim().toLowerCase();
+      if (s === "true" || s === "1") return true;
+      if (s === "false" || s === "0") return false;
+      return undefined;
+    }
+
+    function getConfiguredQuizzes() {
+      const result = [];
+      const seenKeys = new Set();
+
+      let multiLocal = {};
+      try { multiLocal = JSON.parse(localStorage.getItem(MULTI_LOCAL_KEY) || "{}"); } catch (e) {}
+      const multiCloud = (appState && appState.quiz_multi_config && typeof appState.quiz_multi_config === "object")
+        ? appState.quiz_multi_config : {};
+
+      let localProfiles = {};
+      try { localProfiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "{}"); } catch (e) {}
+
+      const stateProfiles = (appState && (appState.quiz_profiles || appState.quiz_catalog))
+        ? (appState.quiz_profiles || appState.quiz_catalog) : {};
+
+      const allKeys = new Set([
+        ...Object.keys(multiCloud),
+        ...Object.keys(multiLocal),
+        ...Object.keys(stateProfiles),
+        ...Object.keys(localProfiles)
+      ]);
+
+      allKeys.forEach((key) => {
+        const mc = multiCloud[key] || {};
+        const ml = multiLocal[key] || {};
+        const sp = stateProfiles[key] || {};
+        const lp = localProfiles[key] || {};
+
+        const activeFlag =
+          parseBoolStrict(mc.active) ??
+          parseBoolStrict(ml.active) ??
+          parseBoolStrict(sp.active) ??
+          parseBoolStrict(lp.active) ??
+          parseBoolStrict(lp["qa-active"]) ??
+          false;
+
+        const lienRaw = mc.lien || ml.lien || sp.lien_quiz || sp.lien || lp["qa-lien-quiz"] || lp.lien_quiz || "";
+        const meta = inferQuizMeta(key, lienRaw);
+
+        result.push({
+          key,
+          active: activeFlag,
+          titre: mc.titre || ml.titre || sp.titre || lp["qa-titre"] || lp.titre || meta.label,
+          semestre: mc.semestre || ml.semestre || sp.semestre || lp["qa-semestre"] || lp.semestre || "S1",
+          colonne: mc.colonne || ml.colonne || sp.colonne || lp["qa-colonne"] || lp.colonne || "activite",
+          date_debut: mc.debut || ml.debut || sp.date_debut || lp["qa-date-debut"] || "",
+          date_fin:   mc.fin   || ml.fin   || sp.date_fin   || lp["qa-date-fin"]   || "",
+          max_essais: parseInt(mc.essais || ml.essais || sp.max_essais || lp["qa-max-essais"] || 3, 10) || 3,
+          lien_quiz: normaliserLienQuiz(lienRaw, key)
+        });
+        seenKeys.add(key);
+      });
+
+      const hasMulti = Object.keys(multiCloud).length > 0 || Object.keys(multiLocal).length > 0;
+      const qc = appState && appState.quiz_config;
+      if (!hasMulti && seenKeys.size === 0 && qc && (qc.titre || qc.lien_quiz || qc.active)) {
+        const lien = normaliserLienQuiz(qc.lien_quiz, "systeme");
+        const key  = lien.includes("word") ? "word" : lien.includes("excel") ? "excel" : "systeme";
+        const meta = inferQuizMeta(key, lien);
+        result.push({
+          key,
+          active: Boolean(qc.active),
+          titre: qc.titre || meta.label,
+          semestre: qc.semestre || "S1",
+          colonne: qc.colonne || "activite",
+          date_debut: qc.date_debut || "",
+          date_fin:   qc.date_fin   || "",
+          max_essais: parseInt(qc.max_essais, 10) || 3,
+          lien_quiz: lien
+        });
+      }
+
+      return result;
+    }
+
+    /* ============================================================
+       ESSAIS & MOYENNES
+       ============================================================ */
+    function getStudentQuizEssays(student, quizKey) {
+      if (!student) return [];
+      if (student.quiz_essais_by_quiz && Array.isArray(student.quiz_essais_by_quiz[quizKey])) {
+        return student.quiz_essais_by_quiz[quizKey];
+      }
+      if (quizKey === "systeme" && Array.isArray(student.quiz_essais)) {
+        return student.quiz_essais;
+      }
+      return [];
+    }
+
+    function moyenneEssais(essais) {
+      if (!Array.isArray(essais) || !essais.length) return null;
+      const sum = essais.reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+      return +(sum / essais.length).toFixed(2);
+    }
+
+    function recalculerNotesCibles(student, allQuizzes) {
+      if (!student.notes || typeof student.notes !== "object") {
+        student.notes = { S1: {}, S2: {} };
+      }
+      ["S1", "S2"].forEach((sem) => {
+        if (!student.notes[sem] || typeof student.notes[sem] !== "object") {
+          student.notes[sem] = {};
+        }
+        const byCol = {};
+        allQuizzes.forEach((q) => {
+          if ((q.semestre || "S1") !== sem) return;
+          const essais = getStudentQuizEssays(student, q.key);
+          if (!Array.isArray(essais) || !essais.length) return;
+
+          const col = q.colonne || "activite";
+          if (!byCol[col]) byCol[col] = { sum: 0, count: 0 };
+          essais.forEach((v) => {
+            const num = parseFloat(v);
+            if (!Number.isNaN(num)) {
+              byCol[col].sum += num;
+              byCol[col].count += 1;
+            }
+          });
+        });
+
+        Object.entries(byCol).forEach(([col, agg]) => {
+          if (!agg.count) return;
+          const weightedAvg = +(agg.sum / agg.count).toFixed(2);
+          student.notes[sem][col] = weightedAvg;
+          if (col === "cc3") student.notes[sem].tp = weightedAvg;
+        });
+      });
+    }
+
+    /* ============================================================
+       CONNEXION
+       ============================================================ */
+    async function seConnecterEleve() {
+      const status = document.getElementById("login-status");
+      const code = document.getElementById("massar-input").value.trim().toUpperCase();
+      if (!code) { status.textContent = "Veuillez saisir votre Code Massar."; return; }
+
+      status.style.color = "#2563eb";
+      status.textContent = "Vérification en cours...";
+      await chargerBaseDonnees();
+
+      if (!appState || !appState.students) {
+        status.style.color = "#dc2626";
+        status.textContent = "Base de données des classes introuvable.";
+        return;
+      }
+
+      for (const [cls, list] of Object.entries(appState.students)) {
+        if (!Array.isArray(list)) continue;
+        const found = list.find((s) => (s.matricule || "").trim().toUpperCase() === code);
+        if (found) {
+          currentClass   = cls;
+          currentStudent = found;
+          afficherInterfaceEleve();
+          return;
+        }
+      }
+
+      status.style.color = "#dc2626";
+      status.textContent = "Code Massar introuvable.";
+    }
+
+    /* ============================================================
+       AFFICHAGE DE L'INTERFACE ÉLÈVE
+       ============================================================ */
+    function afficherInterfaceEleve() {
+      document.getElementById("login-view").style.display = "none";
+      document.getElementById("student-view").style.display = "block";
+
+      const allQuizzes = getConfiguredQuizzes();
+      const activeQuizzes = allQuizzes.filter((q) => q.active);
+      const semRef = (activeQuizzes[0] && activeQuizzes[0].semestre)
+        || (appState.quiz_config && appState.quiz_config.semestre) || "S1";
+      const notes = (currentStudent.notes && currentStudent.notes[semRef]) || {};
+
+      document.getElementById("st-fullname").textContent = `👋 ${currentStudent.nom}`;
+      document.getElementById("st-meta").textContent =
+        `Classe : ${currentClass} | Code Massar : ${currentStudent.matricule} | Semestre : ${semRef}`;
+
+      const cols = [
+        { k: "cc1", l: "C1" }, { k: "cc2", l: "C2" }, { k: "activite", l: "Activité" },
+        { k: "cahier", l: "Cahier" }, { k: "cc3", l: "C3 (TP1)" }, { k: "cc4", l: "C4 (TP2)" }
+      ];
+      document.getElementById("st-notes-bar").innerHTML = cols.map((c) => `
+        <div class="note-pill"><small>${c.l}</small><strong>${notes[c.k] !== "" && notes[c.k] !== undefined ? notes[c.k] : "-"}</strong></div>
+      `).join("");
+
+      const zone = document.getElementById("eval-status-zone");
+      const grid = document.getElementById("quiz-list-zone");
+      grid.innerHTML = "";
+
+      if (!activeQuizzes.length) {
+        zone.innerHTML = `<div class="alert alert-warn">⏸️ Aucune auto-évaluation n'est activée par le professeur actuellement.</div>`;
+        return;
+      }
+
+      zone.innerHTML = `<div class="alert alert-ok">🎯 ${activeQuizzes.length} quiz actif(s) disponible(s). Moyenne pondérée par le nombre d'essais vers la colonne cible (ex. Activité).</div>`;
+
+      const now = new Date();
+      activeQuizzes.forEach((q) => {
+        const debut = parseDateSafe(q.date_debut);
+        const fin   = parseDateSafe(q.date_fin);
+        const essais = getStudentQuizEssays(currentStudent, q.key);
+        const faits  = essais.length;
+        const moy    = moyenneEssais(essais);
+        const moyTxt = moy !== null ? `${moy.toFixed(2)} / 20` : "-";
+
+        let etatHtml  = "";
+        let disabled  = false;
+        let btnLabel  = `Démarrer l'essai N°${faits + 1}`;
+
+        if (debut && now < debut) {
+          etatHtml = `⏳ Ouvre le ${debut.toLocaleString("fr-FR")}`;
+          disabled = true;
+        } else if (fin && now > fin) {
+          etatHtml = `🔒 Terminé le ${fin.toLocaleString("fr-FR")}`;
+          disabled = true;
+        } else if (faits >= q.max_essais) {
+          etatHtml = `✅ ${faits}/${q.max_essais} essais terminés (${essais.join(" ; ")})`;
+          disabled = true;
+          btnLabel = "Essais épuisés";
+        }
+
+        const card = document.createElement("div");
+        card.className = `quiz-card ${activeQuizKey === q.key ? "active-card" : ""}`;
+        card.innerHTML = `
+          <div>
+            <span class="badge badge-col">Colonne : ${q.colonne} (${q.semestre})</span>
+            ${faits >= q.max_essais ? `<span class="badge badge-done">Terminé</span>` : ""}
+            <h3>${q.titre}</h3>
+            <div class="quiz-meta">
+              Essais : <strong>${faits} / ${q.max_essais}</strong><br/>
+              Moyenne du quiz : <strong>${moyTxt}</strong>
+              ${etatHtml ? `<br/><span style="color:#b45309; font-weight:600;">${etatHtml}</span>` : ""}
+              <br/><span class="link-preview">🔗 ${q.lien_quiz}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-green" ${disabled ? "disabled" : ""}>${btnLabel}</button>
+        `;
+        const btn = card.querySelector("button");
+        btn.addEventListener("click", () => demarrerEvaluation(q));
+        grid.appendChild(card);
+      });
+    }
+
+    /* ============================================================
+       DÉMARRAGE / FERMETURE D'UN QUIZ
+       ============================================================ */
+    function demarrerEvaluation(quizObj) {
+      activeQuizKey = quizObj.key;
+      const container = document.getElementById("quiz-container");
+      const frame     = document.getElementById("quiz-frame");
+      const banner    = document.getElementById("active-quiz-banner");
+
+      const url = quizObj.lien_quiz;
+      activeQuizResolvedUrl      = url;
+      activeQuizAttemptToken     = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      lastRecordedAttemptSig     = "";
+
+      banner.innerHTML = `Quiz : ${quizObj.titre} → ${quizObj.colonne} <em style="color:#93c5fd; font-size:0.85rem;">🔗 ${url}</em>`;
+      container.style.display = "block";
+
+      frame.removeAttribute("srcdoc");
+      frame.onload = () => surveillerIframeQuiz(frame);
+      frame.src = url;
+
+      afficherInterfaceEleve();
+    }
+
+    /**
+     * Observe le contenu de l'iframe (même origine uniquement).
+     * Extrait la note même si elle est affichée sur plusieurs lignes :
+     *   Votre note:
+     *       1
+     *      ---
+     *       20
+     */
+    function surveillerIframeQuiz(frame) {
+      if (!frame) return;
+      try {
+        const doc = frame.contentDocument || frame.contentWindow.document;
+        if (!doc) return;
+
+        let userInteracted = false;
+        let lastSentScore  = "";
+
+        const check = () => {
+          if (!userInteracted) return;
+          const txt = (doc.body && doc.body.innerText) || "";
+          const idx = txt.search(/Votre\s+note/i);
+          if (idx === -1) return;
+
+          // On regarde 150 caractères après "Votre note"
+          const extrait = txt.slice(idx, idx + 150);
+          const nombres = extrait.match(/\d+(?:[.,]\d+)?/g);
+          if (!nombres || !nombres.length) return;
+
+          const num = parseFloat(nombres[0].replace(",", "."));
+          const den = nombres[1] ? parseFloat(nombres[1].replace(",", ".")) : 20;
+          if (Number.isNaN(num) || Number.isNaN(den) || den <= 0) return;
+
+          const score20 = Math.max(0, Math.min(20, +((num / den) * 20).toFixed(2)));
+          const sig = `${activeQuizAttemptToken}|${score20}`;
+          if (sig === lastSentScore) return;
+          lastSentScore = sig;
+
+          enregistrerResultatQuiz({
+            type: "QUIZ_RESULT",
+            quizKey: activeQuizKey,
+            quizUrl: activeQuizResolvedUrl,
+            note: score20,
+            maxScore: 20
+          });
+        };
+
+        doc.addEventListener("click", () => { userInteracted = true; setTimeout(check, 250); }, true);
+        doc.addEventListener("keydown", () => { userInteracted = true; }, true);
+
+        const obs = new MutationObserver(check);
+        if (doc.body) obs.observe(doc.body, { childList: true, subtree: true, characterData: true });
+        frame.__quizObserver = obs;
+      } catch (e) {
+        // Cross-origin ou file:// : on s'appuie sur postMessage
+      }
+    }
+
+    function ouvrirQuizNouvelOnglet() {
+      if (!activeQuizResolvedUrl) { alert("Aucun quiz actif."); return; }
+      window.open(activeQuizResolvedUrl, "_blank", "noopener,noreferrer");
+    }
+
+    function fermerQuizActif() {
+      const frame = document.getElementById("quiz-frame");
+      if (frame) {
+        if (frame.__quizObserver) {
+          try { frame.__quizObserver.disconnect(); } catch (e) {}
+          frame.__quizObserver = null;
+        }
+        frame.onload = null;
+        frame.src = "about:blank";
+        frame.removeAttribute("srcdoc");
+      }
+      activeQuizKey = null;
+      activeQuizResolvedUrl = "";
+      document.getElementById("quiz-container").style.display = "none";
+      afficherInterfaceEleve();
+    }
+
+    /* ============================================================
+       RÉCEPTION DES RÉSULTATS DE QUIZ
+       ============================================================ */
+    function extrairePayloadQuiz(data) {
+      if (!data) return null;
+      let d = data;
+      if (typeof d === "string") {
+        try { d = JSON.parse(d); }
+        catch (e) {
+          const m = d.match(/(\d+(?:[.,]\d+)?)/);
+          if (m) return { note: parseFloat(m[1].replace(",", ".")), maxScore: 20 };
+          return null;
+        }
+      }
+      if (typeof d !== "object") return null;
+
+      const type = String(d.type || "").toUpperCase();
+      const hasScore = d.note !== undefined || d.score !== undefined
+        || d.resultat !== undefined || d.moyenne !== undefined;
+      const isQuizEvent = /QUIZ_(RESULT|COMPLETED|DONE|SCORE)|SCORE_UPDATE|RESULTAT/.test(type);
+
+      if (!hasScore && !isQuizEvent) return null;
+      return d;
+    }
+
+    async function enregistrerResultatQuiz(rawData) {
+      const d = extrairePayloadQuiz(rawData);
+      if (!d) return;
+
+      if (!appState) {
+        appState = { students: {}, quiz_config: { semestre: "S1", colonne: "activite", max_essais: 3 } };
+      }
+
+      let eleve = currentStudent;
+      if (eleve && eleve.matricule && appState.students) {
+        const mat = String(eleve.matricule).trim().toUpperCase();
+        for (const list of Object.values(appState.students)) {
+          if (!Array.isArray(list)) continue;
+          const match = list.find((s) => String(s.matricule || "").trim().toUpperCase() === mat);
+          if (match) { eleve = match; currentStudent = match; break; }
+        }
+      }
+      if (!eleve) return;
+
+      const allQuizzes = getConfiguredQuizzes();
+      const rawId = String(d.quizKey || d.quizId || d.quiz || "").trim().toLowerCase();
+      const genericIds = new Set(["word", "excel", "systeme", "qcm", "quiz", "activite", ""]);
+
+      let quizObj = null;
+      if (activeQuizKey) {
+        const activeObj = allQuizzes.find((q) => q.key === activeQuizKey);
+        if (!rawId || genericIds.has(rawId)) {
+          quizObj = activeObj || { key: activeQuizKey };
+        } else if (activeObj && activeObj.key.toLowerCase() === rawId) {
+          quizObj = activeObj;
+        } else if (activeObj && activeObj.lien_quiz && activeObj.lien_quiz.toLowerCase().includes(rawId)) {
+          quizObj = activeObj;
+        } else if (activeObj && d.quizUrl && activeObj.lien_quiz && d.quizUrl.includes(activeObj.lien_quiz)) {
+          quizObj = activeObj;
+        } else {
+          quizObj = allQuizzes.find((q) => q.key.toLowerCase() === rawId)
+            || activeObj || { key: activeQuizKey };
+        }
+      } else {
+        if (rawId && !genericIds.has(rawId)) {
+          quizObj = allQuizzes.find((q) =>
+            q.key.toLowerCase() === rawId ||
+            (q.lien_quiz && q.lien_quiz.toLowerCase().includes(rawId))
+          );
+        }
+        if (!quizObj) quizObj = allQuizzes.find((q) => q.active) || null;
+      }
+
+      const quizKey = (quizObj && quizObj.key) || activeQuizKey || "systeme";
+      const finalQuizObj = quizObj || allQuizzes.find((q) => q.key === quizKey) || {
+        key: quizKey,
+        semestre: (appState.quiz_config && appState.quiz_config.semestre) || "S1",
+        colonne: (appState.quiz_config && appState.quiz_config.colonne) || "activite",
+        max_essais: (appState.quiz_config && appState.quiz_config.max_essais) || 3
+      };
+
+      const rawNote = d.note !== undefined ? d.note
+        : (d.score !== undefined ? d.score
+          : (d.resultat !== undefined ? d.resultat : d.moyenne));
+      let noteObtenue = parseFloat(String(rawNote).replace(",", "."));
+      if (Number.isNaN(noteObtenue)) return;
+
+      const rawMax = d.maxScore !== undefined ? d.maxScore
+        : (d.max !== undefined ? d.max
+          : (d.total !== undefined ? d.total
+            : (d.sur !== undefined ? d.sur : 20)));
+      const maxScore = parseFloat(String(rawMax).replace(",", "."));
+      if (!Number.isNaN(maxScore) && maxScore > 0 && maxScore !== 20) {
+        noteObtenue = (noteObtenue / maxScore) * 20;
+      }
+      noteObtenue = Math.max(0, Math.min(20, +noteObtenue.toFixed(2)));
+
+      // Anti-doublon par jeton de tentative
+      const attemptSig = `${eleve.matricule}|${quizKey}|${noteObtenue}|${activeQuizAttemptToken}`;
+      if (attemptSig === lastRecordedAttemptSig) return;
+      lastRecordedAttemptSig = attemptSig;
+
+      if (!eleve.quiz_essais_by_quiz || typeof eleve.quiz_essais_by_quiz !== "object") {
+        eleve.quiz_essais_by_quiz = {};
+      }
+      const essais = Array.isArray(eleve.quiz_essais_by_quiz[quizKey])
+        ? [...eleve.quiz_essais_by_quiz[quizKey]]
+        : (quizKey === "systeme" && Array.isArray(eleve.quiz_essais) ? [...eleve.quiz_essais] : []);
+
+      if (essais.length < finalQuizObj.max_essais) {
+        essais.push(noteObtenue);
+      }
+      eleve.quiz_essais_by_quiz[quizKey] = essais;
+      if (quizKey === "systeme") eleve.quiz_essais = essais;
+
+      recalculerNotesCibles(eleve, allQuizzes);
+
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); }
+      catch (err) { console.error("[ELEVE] Erreur localStorage :", err); }
+
+      fermerQuizActif();
+
+      const sem = finalQuizObj.semestre || "S1";
+      const col = finalQuizObj.colonne || "activite";
+      const { error } = await window.supabaseClient.rpc("ajouter_essai_quiz", {
+        p_matricule: eleve.matricule, p_quiz: quizKey, p_note: noteObtenue,
+        p_sem: sem, p_col: col,
+        p_moyenne: (eleve.notes[sem] && eleve.notes[sem][col]) ?? noteObtenue
+      });
+      if (error) alert("Note non enregistrée : " + error.message);
+    }
+
+    /* ============================================================
+       ÉCOUTE POSTMESSAGE + ÉVÉNEMENTS
+       ============================================================ */
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin) return;
+      enregistrerResultatQuiz(event.data);
+    });
+
+    document.getElementById("massar-input").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); seConnecterEleve(); }
+    });
+
+    window.addEventListener("DOMContentLoaded", afficherAvertissementProtocol);
+  </script>
+<script src="js/eleve-secure.js"></script>
+<script src="js/observation.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+:root{--ink:#14324a;--blue:#0b6e99;--paper:#f3f6f8;--line:#d5dee6;--ok:#1b7f5a;--bad:#b42318;--amber:#e0a100}
+body{background:var(--paper)!important;color:var(--ink);font-size:16px;line-height:1.5}
+/* Menu */
+.sidebar{background:var(--ink)!important;color:#fff;overflow-y:auto}
+.nav-btn{min-height:44px;border-radius:8px!important;text-align:left;color:#e6eef5}
+.nav-btn:hover{background:#21486a!important;color:#fff}
+.nav-btn.active{background:#fff!important;color:var(--ink)!important;box-shadow:inset 5px 0 0 var(--amber);font-weight:700}
+#btn-open-scan-modal{background:var(--blue)!important;color:#fff!important}
+/* Titres, cartes */
+.view-header h2{color:var(--ink);font-size:1.5rem;margin-bottom:4px}
+.view-subtitle{color:#4d6478}
+.card,.py-params-card{background:#fff!important;border:1px solid var(--line)!important;border-radius:10px}
+.kpi-card{border-radius:10px;border-top:4px solid var(--blue)}
+/* Tableaux */
+.table-wrapper{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.ctk-table{width:100%;border-collapse:collapse}
+.ctk-table th{position:sticky;top:0;z-index:2;background:var(--ink)!important;color:#fff!important;padding:10px 8px}
+.ctk-table td{padding:8px;border-bottom:1px solid var(--line);color:var(--ink)}
+.ctk-table tbody tr:nth-child(even){background:#f5f9fb}
+.ctk-table tbody tr:hover{background:#fff4d1}
+/* Champs */
+.ctk-select,.ctk-input,.py-param-input,.py-select-sm,.py-select-md,.py-select-full,.input-field,.note-input{min-height:40px;border:1px solid #9fb1c1!important;border-radius:7px!important;background:#fff;color:var(--ink);padding:6px 9px}
+.note-input{width:72px;text-align:center;font-weight:700}
+/* Boutons */
+button,.btn-outline{min-height:40px;border-radius:7px}
+.btn-primary{background:var(--blue)!important;border-color:var(--blue)!important;color:#fff!important}
+.btn-secondary,.btn-export,.btn-green{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
+.btn-outline{background:#fff!important;border:1px solid var(--blue)!important;color:var(--blue)!important}
+.btn-danger,.btn-red{background:var(--bad)!important;border-color:var(--bad)!important;color:#fff!important}
+button:hover:not(:disabled){filter:brightness(1.08)}
+:focus-visible{outline:3px solid var(--amber)!important;outline-offset:2px}
+/* Statistiques : remplace les fonds verts */
+#tab-stats .card,#tab-stats [style*="#2E8B57"]{background:#fff!important;color:var(--ink)!important;border:1px solid var(--line)!important}
+#tab-stats .kpi-label{color:var(--ink)!important}
+#tab-stats pre,#tab-stats .kpi-value{background:#eaf3f8!important;color:var(--ink)!important}
+/* Espace élève */
+body:has(#login-view){background:var(--ink)!important}
+.header{background:var(--ink)!important}
+.quiz-card{background:#fff;border-width:2px}
+.note-pill{background:#eaf3f8}
+/* Téléphone */
+@media (max-width:700px){
+  .card-toolbar .control-group{width:100%;flex-wrap:wrap}
+  .card-toolbar button,.card-toolbar select{flex:1 1 140px}
+  .ctk-table th,.ctk-table td{padding:6px 5px;font-size:.9rem}
+}
+
+/* ===== Ajustements d'après style.css ===== */
+:root{--sidebar-bg:#14324a;--header-table-bg:#14324a;--accent-blue:#0b6e99;--py-blue-text:#14324a;--py-surface:#f3f6f8;--radius:8px}
+/* petits boutons : garder leur taille */
+.py-mini-cancel-btn,#classes-tbody button,#cahier-journal-tbody button{min-height:30px}
+.note-input{width:64px}
+/* Cahier et TP : même police, fini le rose et le souligné */
+.py-legend,.py-blue-label,.py-blue-underline-title,.py-blue-underline-sm,.py-link-btn,.py-box-btn,.py-box-btn-sm,.py-pink-box-btn,.py-grey-box-btn,.py-search-label,.py-salle-badge,.py-tp-note-box{font-family:"Segoe UI",Tahoma,sans-serif!important}
+.py-blue-underline-title,.py-blue-underline-sm{text-decoration:none}
+.py-box-btn,.py-box-btn-sm,.py-square-btn,.py-grey-box-btn{background:#fff;border:1px solid var(--blue);color:var(--blue);border-radius:7px}
+.py-box-btn.is-modify-mode{background:#fff4d1;border-color:var(--amber);color:#7a4b00}
+.py-pink-box-btn,.py-save-pwd-btn{background:var(--blue);border:1px solid var(--blue);color:#fff;border-radius:7px}
+.py-save-pwd-btn{background:var(--ok);border-color:var(--ok);padding:8px 14px}
+.py-pink-date-input,.py-pink-text-input{background:#fff;border:1px solid #9fb1c1;border-radius:7px;min-height:40px}
+.py-square-btn{width:44px;height:40px}
+/* Élèves plus faciles à toucher */
+.py-student-slot{height:34px}
+.py-student-bar{height:31px;border-color:#9fb1c1;border-radius:6px;font-size:.86rem}
+.py-student-bar.is-absent{border:2px solid var(--bad)}
+.py-tp-student-cell,.py-tp-note-cell{height:32px;border-radius:6px;font-size:.84rem}
+.py-tp-note-cell{width:52px}

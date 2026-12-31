@@ -1,0 +1,12 @@
+/* Finitions professionnelles */
+body{-webkit-font-smoothing:antialiased}
+button,.nav-btn{border-radius:8px;transition:filter .15s,transform .05s}
+button:hover{filter:brightness(1.08)}
+button:active{transform:translateY(1px)}
+input,select,textarea{border-radius:8px}
+:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+table{font-variant-numeric:tabular-nums}
+@media screen and (max-width:700px){
+  button,input,select{min-height:42px;font-size:16px}
+  .tab-panel{overflow-x:auto}
+}
