@@ -1,0 +1,30 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jeux d’informatique TC</title>
+<style>body{font-family:Arial;max-width:560px;margin:20px auto;padding:0 14px;background:#0f172a;color:#fff}button{display:block;width:100%;padding:12px;margin:8px 0;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-size:16px}a{color:#6ee7b7}</style></head><body>
+<h2>🎮 Jeux d’informatique — Tronc commun</h2><div id="z"></div><a href="eleve.html">Retour à l’espace élève</a>
+<script>
+const Q = {
+ "Matériel et logiciel": [["Quel composant exécute les instructions ?","Processeur","Disque dur","Écran"],["Quelle mémoire est effacée à l’arrêt ?","RAM","ROM","Disque SSD"],["Lequel est un périphérique d’entrée ?","Scanner","Imprimante","Haut-parleur"],["1 octet vaut…","8 bits","10 bits","1024 bits"],["Lequel est un système d’exploitation ?","Linux","Excel","Chrome"]],
+ "Tableur et texte": [["Une formule commence par…","=","#","$"],["Référence absolue :","$A$1","A1","A:1"],["Moyenne de A1 à A5 :","=MOYENNE(A1:A5)","=SOMME(A1:A5)","=MOY(A1;A5)"],["Pour créer une table des matières, on utilise…","Les styles de titre","Les espaces","Le gras"]],
+ "Algorithmique": [["x ← 3 ; x ← x + 2. Que vaut x ?","5","3","32"],["Quelle instruction affiche un résultat ?","Ecrire","Lire","Variable"],["Pour répéter 10 fois, on utilise…","Une boucle Pour","Une condition Si","Une constante"],["Type de la valeur 3,5 :","Réel","Entier","Booléen"]],
+ "Réseaux et Internet": [["Réseau d’une salle de classe :","LAN","WAN","MAN"],["Protocole d’une page web sécurisée :","HTTPS","FTP","SMTP"],["Une adresse IP identifie…","Une machine sur un réseau","Un fichier","Un logiciel"],["Un bon mot de passe est…","Long et unique","Votre prénom","123456"]]
+};
+const z = document.getElementById("z"), mix = (a) => [...a].sort(() => Math.random() - .5);
+function ecran(titre, choix, action) {
+  z.innerHTML = ""; const h = document.createElement("h3"); h.textContent = titre; z.append(h);
+  choix.forEach((c) => { const b = document.createElement("button"); b.textContent = c; b.onclick = () => action(c, b); z.append(b); });
+}
+function menu() { ecran("Choisissez un jeu", [...Object.keys(Q), "Défi binaire"], (c) => c === "Défi binaire" ? binaire(1, 0) : quiz(c, mix(Q[c]), 0, 0)); }
+function suite(b, ok, bonne, f) { z.querySelectorAll("button").forEach((x) => x.disabled = true); b.style.background = ok ? "#15803d" : "#b91c1c"; if (!ok) b.textContent += " — réponse : " + bonne; setTimeout(f, ok ? 700 : 1800); }
+function fin(s, n) { ecran(`Score : ${s} / ${n}`, ["Rejouer"], menu); }
+function quiz(t, l, i, s) {
+  if (i >= l.length) return fin(s, l.length);
+  const [q, bonne, ...autres] = l[i];
+  ecran(q, mix([bonne, ...autres]), (c, b) => suite(b, c === bonne, bonne, () => quiz(t, l, i + 1, s + (c === bonne))));
+}
+function binaire(i, s) {
+  if (i > 8) return fin(s, 8);
+  const n = 1 + Math.floor(Math.random() * 30), bin = (x) => x.toString(2);
+  ecran(`Écrire ${n} en binaire`, mix([n, n + 1, n + 2]).map(bin), (c, b) => suite(b, c === bin(n), bin(n), () => binaire(i + 1, s + (c === bin(n)))));
+}
+menu();
+</script></body></html>
