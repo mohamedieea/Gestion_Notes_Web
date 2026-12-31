@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jeux éducatifs — Informatique TC</title>
+<style>body{font-family:system-ui,Arial;margin:0;background:#0f172a;color:#f1f5f9}main{max-width:720px;margin:auto;padding:20px}
+button{display:block;width:100%;margin:8px 0;padding:14px;border:0;border-radius:10px;background:#1e293b;color:inherit;font-size:1rem;text-align:left;cursor:pointer;white-space:pre-wrap}
+button:hover{background:#334155}.ok{background:#15803d!important}.ko{background:#b91c1c!important}pre{background:#000;padding:12px;border-radius:8px;white-space:pre-wrap}a{color:#6ee7b7}</style></head>
+<body><main><h1>🎮 Jeux d’informatique — Tronc commun</h1><a href="eleve.html">← Espace Élève</a><div id="z"></div></main><script>
+// [question, code, bonne réponse, autres réponses...]
+const J={
+"💻 Généralités sur les systèmes informatiques":[
+["Que signifie le mot « informatique » ?","","Traitement automatique de l’information","Réparation des ordinateurs","Fabrication des écrans"],
+["Quel composant exécute les instructions ?","","Le processeur","Le disque dur","L’écran"],
+["Quelle mémoire est effacée à l’arrêt ?","","La RAM","La ROM","La clé USB"],
+["Lequel est un périphérique d’entrée ?","","Le clavier","L’imprimante","Le haut-parleur"],
+["1 octet est égal à…","","8 bits","10 bits","1024 bits"]],
+"🧩 Les logiciels":[
+["Lequel est un système d’exploitation ?","","Linux","Word","Chrome"],
+["Un traitement de texte est…","","Un logiciel d’application","Un logiciel de base","Un matériel"],
+["Un logiciel libre permet surtout…","","De modifier et partager son code","De l’utiliser sans électricité","D’interdire sa copie"],
+["Quel outil protège contre les programmes malveillants ?","","L’antivirus","Le tableur","Le navigateur"]],
+"🧠 Algorithmique":[
+["Remettez dans l’ordre : cliquez les lignes.","ORDRE","Lire a, b","S ← a + b","Écrire S"],
+["Quelle structure répète un nombre connu de fois ?","","Pour","Si… Sinon","Affectation"],
+["Que vaut x ?","x ← 5\nx ← x * 2 + 1","11","10","12"],
+["Ordre du calcul d’une moyenne : cliquez les lignes.","ORDRE","Lire n1, n2","M ← (n1 + n2) / 2","Écrire M"]],
+"🐍 Python":[
+["Qu’affiche ce code ?","print(7 // 2)","3","3.5","1"],
+["Qu’affiche ce code ?","for i in range(3):\n    print(i, end=\" \")","0 1 2","1 2 3","0 1 2 3"],
+["Quel est le type renvoyé par input() ?","","str","int","float"],
+["Qu’affiche ce code ?","x = 4\nif x % 2 == 0:\n    print(\"pair\")\nelse:\n    print(\"impair\")","pair","impair","4"],
+["Remettez le programme dans l’ordre.","ORDRE","a = int(input())","c = a * a","print(c)"]]};
+const z=document.getElementById("z"),mix=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+const el=(t,x,p=z)=>{const e=document.createElement(t);e.textContent=x;p.appendChild(e);return e};
+function menu(){z.textContent="";for(const k in J)el("button",k).onclick=()=>play(k,mix(J[k]),0,0)}
+function play(k,q,i,s){z.textContent="";
+ if(i===q.length){el("h2",`🏆 Score : ${s}/${q.length}`);el("button","↻ Rejouer").onclick=()=>play(k,mix(q),0,0);el("button","☰ Menu").onclick=menu;return}
+ const [t,code,...r]=q[i];el("h3",`${i+1}/${q.length} — ${t}`);if(code&&code!=="ORDRE")el("pre",code);
+ const next=ok=>{el("p",ok?"✅ Bravo !":"❌ Réponse : "+(code==="ORDRE"?r.join(" → "):r[0]));el("button","Suivant →").onclick=()=>play(k,q,i+1,s+(ok?1:0))};
+ let n=0,faute=false,fini=false;
+ let o=mix(r);if(code==="ORDRE")while(o.join()===r.join())o=mix(r);
+ o.forEach(x=>{const b=el("button",x);b.onclick=()=>{if(fini)return;
+  if(code==="ORDRE"){if(x===r[n]){b.className="ok";b.disabled=true;if(++n===r.length){fini=true;next(!faute)}}else{faute=true;b.className="ko";setTimeout(()=>{if(!b.disabled)b.className=""},500)}}
+  else{fini=true;b.className=x===r[0]?"ok":"ko";next(x===r[0])}}})}
+menu();
+</script></body></html>
