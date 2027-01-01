@@ -1,7 +1,7 @@
 window.FORMATIONS = [
   {
     "titre": "python",
-    "chemin": "index.html",
+    "chemin": "python/index.html",
     "classes": []
   }
 ];
