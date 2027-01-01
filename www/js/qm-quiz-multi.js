@@ -9,12 +9,12 @@
     ...Array.from({ length: 6 }, (_, i) => ({
       id: 'word-' + (i + 1),
       name: 'Word — Quiz ' + (i + 1),
-      url: 'www/qcm-word/' + (i + 1) + '/qcm' + (i + 1) + '.html'
+      url: 'qcm-word/' + (i + 1) + '/qcm' + (i + 1) + '.html'
     })),
     ...Array.from({ length: 6 }, (_, i) => ({
       id: 'excel-' + (i + 1),
       name: 'Excel — Quiz ' + (i + 1),
-      url: 'www/qcm-excel/' + (i + 1) + '/qcm' + (i + 1) + '.html'
+      url: 'qcm-excel/' + (i + 1) + '/qcm' + (i + 1) + '.html'
     }))
   ];
 
