@@ -1,9 +1,45 @@
-/* Étoiles de punition (plan des postes) : chaque étoile réduit le bonus qu’on peut attribuer */
+/* Étoiles (perturbations), bonus cumulés et distribution sur les contrôles */
 (function () {
-  const MAX = 5, RETRAIT = 4; // 1 étoile = 4 points de bonus en moins sur 20
-  window.plafondBonus = (s) => Math.max(0, 20 - RETRAIT * (Number(s?.etoiles) || 0));
+  const MAX = 5;
+  const RETRAIT = 4; // points de bonus bloqués par étoile : modifiable
+  const CTRL = { cc1: "Contrôle 1", cc2: "Contrôle 2", cc3: "Contrôle 3", cc4: "Contrôle 4" };
+  window.plafondBonus = () => 20; // plafond du cumul des bonus
+  const num = (v) => (v === "" || v == null || isNaN(parseFloat(v)) ? null : parseFloat(v));
+  const note = (s, sem, c) => num(c === "cc3" ? (s.notes?.[sem]?.cc3 || s.notes?.[sem]?.tp) : s.notes?.[sem]?.[c]);
+  const donnes = (s, sem, c) => (s.distributions || []).filter((d) => d.sem === sem && (!c || d.ctrl === c)).reduce((t, d) => t + d.pts, 0);
+  const disponible = (s, sem) => Math.max(0, (num(s.notes?.[sem]?.cahier) || 0) - (Number(s.etoiles) || 0) * RETRAIT - donnes(s, sem));
+  // 3e meilleure note de la classe, calculée sans les bonus déjà distribués
+  const seuil = (classe, sem, c) => {
+    const v = classe.map((s) => [note(s, sem, c), donnes(s, sem, c)]).filter((x) => x[0] !== null).map((x) => x[0] - x[1]).sort((x, y) => y - x);
+    return v.length ? v[Math.min(2, v.length - 1)] : null;
+  };
+  const ecrire = (s, sem, c, v) => { s.notes[sem][c] = String(v); if (c === "cc3") s.notes[sem].tp = String(v); };
+  function distribuer(classe, cibles, sem, c, lot) {
+    const limite = seuil(classe, sem, c);
+    let n = 0;
+    cibles.forEach((s) => {
+      const v = note(s, sem, c);
+      if (v === null || limite === null) return;
+      const pts = Math.floor(Math.min(disponible(s, sem), limite - v) * 4) / 4;
+      if (pts <= 0) return;
+      ecrire(s, sem, c, v + pts);
+      (s.distributions = s.distributions || []).push({ sem, ctrl: c, pts, lot });
+      n++;
+    });
+    return n;
+  }
+  function annuler(cibles, sem, c) {
+    const lots = cibles.flatMap((s) => (s.distributions || []).filter((d) => d.sem === sem && d.ctrl === c).map((d) => d.lot));
+    const dernier = Math.max(0, ...lots);
+    cibles.forEach((s) => (s.distributions || []).filter((d) => d.lot === dernier && d.sem === sem && d.ctrl === c).forEach((d) => {
+      const v = note(s, sem, c);
+      if (v !== null) ecrire(s, sem, c, v - d.pts);
+      s.distributions.splice(s.distributions.indexOf(d), 1);
+    }));
+    return dernier > 0;
+  }
   const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  let autorise = false, depart = null, boite = null;
+  let autorise = false, depart = null, boite = null, semestre = "S1";
 
   function demarrer() {
     const app = window.app, section = document.getElementById("tab-plan");
@@ -27,12 +63,37 @@
       return autorise;
     }
 
+    const listeControles = () => {
+      const c = el("select");
+      Object.entries(CTRL).forEach(([k, v]) => c.append(el("option", { value: k, textContent: v })));
+      return c;
+    };
+
+    // distribution à toute la classe
+    const barre = section.querySelector(".pp-bar");
+    if (barre) {
+      const ctrl = listeControles(), sem = el("select");
+      ["S1", "S2"].forEach((x) => sem.append(el("option", { value: x, textContent: x })));
+      const lancer = (defaire) => {
+        const classe = app.store.getClassStudents(document.getElementById("pp-cls").value);
+        if (!autorise) autorise = window.prompt("Mot de passe TP :") === String(app.store.state.config?.password_tp || "2412");
+        if (!autorise) return app.showToast("❌ Mot de passe TP incorrect.");
+        if (!window.confirm(`${defaire ? "Annuler la dernière distribution" : "Distribuer les bonus"} — ${CTRL[ctrl.value]} (${sem.value}) ?`)) return;
+        const r = defaire ? annuler(classe, sem.value, ctrl.value) : distribuer(classe, classe, sem.value, ctrl.value, Date.now());
+        if (r) app.store.save();
+        app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} note(s) augmentée(s).`);
+        fermer();
+      };
+      barre.append(sem, ctrl, el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
+        el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }));
+    }
+
     function ouvrir(mat) {
       fermer();
       const s = trouver(mat);
       if (!s) return;
-      const sem = "S" + (document.getElementById("tp-semestre")?.value || "1");
-      const n = Number(s.etoiles) || 0, plafond = window.plafondBonus(s), actuel = s.notes?.[sem]?.cahier ?? "";
+      const sem = semestre, classe = app.store.getClassStudents(document.getElementById("pp-cls").value);
+      const n = Number(s.etoiles) || 0, actuel = s.notes?.[sem]?.cahier ?? "";
       boite = el("div", { style: "position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;width:min(420px,94vw);background:#fff;color:#0f172a;border:2px solid #14324a;border-radius:12px;padding:12px;box-shadow:0 8px 30px #0005;text-align:center" });
       const mdp = el("input", { type: "password", placeholder: "Mot de passe TP", hidden: autorise });
       const motif = el("select");
@@ -49,25 +110,37 @@
         else s.perturbations.pop(); // retire la dernière étoile et son motif
         app.store.save(); ouvrir(mat); badges();
       };
-      const note = el("input", { type: "number", min: 0, max: plafond, step: 0.25, value: actuel, style: "width:80px" });
-      const donner = () => {
-        const v = note.value;
-        if (v === "" || Number(v) < 0 || Number(v) > plafond) return app.showToast(`Bonus possible : de 0 à ${plafond}/20.`);
+      const ajout = el("input", { type: "number", min: 0, max: 20, step: 0.25, placeholder: "+ points", style: "width:90px" });
+      const cumuler = () => {
+        const v = num(ajout.value), total = (num(actuel) || 0) + (v || 0);
+        if (v === null || v <= 0 || total > 20) return app.showToast("Le cumul des bonus doit rester entre 0 et 20.");
         if (!permis(mdp)) return;
-        (s.notes[sem] = s.notes[sem] || {}).cahier = v;
-        app.store.save(); app.showToast(`Bonus ${v}/20 attribué à ${s.nom}.`); ouvrir(mat);
+        (s.notes[sem] = s.notes[sem] || {}).cahier = String(total);
+        app.store.save(); ouvrir(mat);
+      };
+      const choixSem = el("select");
+      ["S1", "S2"].forEach((x) => choixSem.append(el("option", { value: x, textContent: x })));
+      choixSem.value = sem; choixSem.onchange = () => { semestre = choixSem.value; ouvrir(mat); };
+      const ctrl = listeControles();
+      const appliquer = (defaire) => {
+        if (!permis(mdp)) return;
+        const ok = defaire ? annuler([s], sem, ctrl.value) : distribuer(classe, [s], sem, ctrl.value, Date.now());
+        app.showToast(ok ? (defaire ? "Distribution annulée." : "Bonus distribué.") : "Rien à modifier (pas de bonus disponible, note vide ou plafond atteint).");
+        if (ok) { app.store.save(); ouvrir(mat); }
       };
       boite.append(
         el("b", { textContent: s.nom }),
         el("div", { textContent: "★".repeat(n) + "☆".repeat(MAX - n), style: "font-size:1.8rem;color:#d97706" }),
-        el("div", { textContent: `${n} étoile(s) — bonus possible : ${plafond}/20` }),
-        el("div", { textContent: Number(actuel) > plafond ? `⚠️ Bonus actuel (${actuel}) supérieur au plafond.` : "", style: "color:#b91c1c" }),
+        el("div", { textContent: `${n} étoile(s) — bonus cumulé : ${num(actuel) || 0} — disponible : ${disponible(s, sem)}` }),
+        el("div", {}), 
         el("div", { textContent: "Motif : " }), motif, el("br"),
         el("button", { type: "button", textContent: "− étoile", onclick: () => changer(-1) }), " ",
         el("button", { type: "button", textContent: "+ étoile", onclick: () => changer(1) }), " ", mdp,
         historique,
-        el("div", { textContent: `Bonus (${sem}) : ` }), note, " ",
-        el("button", { type: "button", textContent: "Attribuer", onclick: donner }), " ",
+        el("div", { textContent: "Semestre : " }), choixSem, " ", ajout, " ",
+        el("button", { type: "button", textContent: "Cumuler le bonus", onclick: cumuler }), el("br"), ctrl, " ",
+        el("button", { type: "button", textContent: "Distribuer", onclick: () => appliquer(false) }), " ",
+        el("button", { type: "button", textContent: "Annuler la distribution", onclick: () => appliquer(true) }), el("br"),
         el("button", { type: "button", textContent: "Fermer", onclick: fermer })
       );
       document.body.append(boite);
