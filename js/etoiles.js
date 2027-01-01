@@ -19,7 +19,7 @@
   // remet sur la note un retrait enregistré (x.pts peut être rendu en partie)
   function remettre(s, x, pts) {
     const v = note(s, x.sem, x.ctrl);
-    if (v !== null) ecrire(s, x.sem, x.ctrl, Math.min(20, v + pts));
+    if (v !== null && !x.efface) ecrire(s, x.sem, x.ctrl, Math.min(20, v + pts));
     x.pts -= pts;
     if (x.pts <= 0) s.prelevements.splice(s.prelevements.indexOf(x), 1);
   }
@@ -101,6 +101,17 @@
     });
     return n;
   }
+  // met l'Activité à 0 ; le bonus ajouté sur l'Activité redevient disponible
+  function zeroActivite(classe, sem) {
+    classe.forEach((s) => {
+      (s.notes = s.notes || {})[sem] = s.notes[sem] || {};
+      ecrire(s, sem, "activite", 0);
+      if (s.distributions) s.distributions = s.distributions.filter((d) => !(d.sem === sem && d.ctrl === "activite"));
+      // un retrait déjà subi reste compté, mais ne sera plus rendu sur la note remise à 0
+      (s.prelevements || []).filter((x) => x.sem === sem && x.ctrl === "activite").forEach((x) => { x.efface = true; });
+    });
+    return classe.length;
+  }
   const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
   let autorise = false, depart = null, boite = null, semestre = "S1";
 
@@ -160,8 +171,17 @@
         app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} élève(s) : notes mises à jour.`);
         fermer();
       };
+      const remiseZero = () => {
+        const k = sem.value;
+        if (!autoriser() || !window.confirm(`Mettre à 0 l’Activité (${k}) de TOUS les élèves de la classe ?`)) return;
+        const r = zeroActivite(classeActive(), k);
+        if (r) app.store.save();
+        app.showToast(r ? `Activité à 0 pour ${r} élève(s).` : "Aucun élève dans cette classe.");
+        montrer(false); fermer();
+      };
       barre.append(sem,
         el("button", { type: "button", textContent: "Activité : base 12", onclick: () => montrer(zone.hidden) }),
+        el("button", { type: "button", textContent: "0️⃣ Activité à zéro", onclick: remiseZero }),
         el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
         el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }),
         zone);
