@@ -1,0 +1,224 @@
+@charset "utf-8";
+/* Global Styles */
+
+body {
+	margin:0px;
+	}
+
+td {
+	color:#000000;
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	}
+	
+a {
+	color: #FF6600;
+	font-weight:bold;
+	text-decoration:none;
+	}
+	
+a:hover {
+	color: #FFBA00;
+	}
+	
+/* ID Styles */
+
+#navigation a {
+	font:10px Arial, Helvetica, sans-serif;
+	color: #26354A;
+	text-decoration: none;
+	letter-spacing:.1em;
+	line-height:16px;
+	display:block;
+	padding: 0px 10px;
+	border-right:1px solid #FF6600;
+	}
+	
+#navigation a:hover {
+	color:#ffffff;
+	background: #FF6600;
+	}
+
+#background td {
+	background:url("file:///C|/Program Files/Macromedia/Dreamweaver 8/Configuration/BuiltIn/StarterPages/mm_bg_header.gif");
+	}
+	
+#padding {
+	padding:14px;
+	}
+	
+/* Calendar Styles */
+
+#calendar td {
+	border: 1px solid #26354A; 
+	}
+	
+#noborder td {
+	border: 0px;
+	}
+
+#calheader td {
+	font-weight:bold;
+	color: #ffffff;
+	}
+	
+/* Class Styles */
+
+.logo {
+	color: #FFBA00;
+	letter-spacing:.3em;
+	line-height:26px;
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+	font-size: 24px;
+	}
+	
+.tagline {
+	font: 11px Arial, Helvetica, sans-serif;
+	color: #D3DCE6;
+	line-height:16px;
+	}
+	
+.bodyText {
+	font:11px Arial, Helvetica, sans-serif;
+	line-height:22px;
+	color:#26354A;
+	letter-spacing:.1em;
+	}
+
+.detailText {
+	font:11px Arial, Helvetica, sans-serif;
+	line-height:16px;
+	color:#26354A;
+	letter-spacing:.1em;
+	}
+	
+.titre1 {
+	color: #FF6600;
+	letter-spacing:.2em;
+	line-height:32px;
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+	font-size: 24px;
+	}
+	
+.subHeader {
+	font:bold 12px Arial, Helvetica, sans-serif;
+	color: #2D374D;
+	font-weight:bold;
+	line-height:20px;
+	letter-spacing:.1em;
+	}
+	
+.navText {
+	font:10px Arial, Helvetica, sans-serif;
+	color: #26354A;
+	letter-spacing:.1em;
+	line-height:16px;
+	}
+
+.calendarText {
+	font:11px Arial, Helvetica, sans-serif;
+	color: #26354A;
+	letter-spacing:.1em;
+	}
+	
+	
+.sidebarText {
+	font:11px Arial, Helvetica, sans-serif;
+	color: #FFBA00;
+	letter-spacing:.1em;
+	line-height:18px;
+	}
+	
+.titre2 {
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+	font-size: medium;
+	color: #2D374D;
+	font-weight: bold;
+	text-indent: 20px;
+}
+.code_source {
+	font-family: "Courier New", Courier, monospace;
+	color: #000033;
+	background-color: #FFFFFF;
+	height: auto;
+	width: 900px;
+	position: relative;
+	float: Aucune;
+	clear: Aucune;
+	border-top-style: none;
+	border-right-style: none;
+	border-bottom-style: none;
+	border-left-style: none;
+	margin-left: 20px;
+	margin-top: 0px;
+	margin-bottom: 0px;
+}
+.mot_cle {
+	font-family: "Courier New", Courier, monospace;
+	font-size: 14px;
+	font-weight: bold;
+	color: #FF0000;
+}
+.aretenir {
+	font-family: Verdana, Arial, Helvetica, sans-serif;
+	font-weight: bolder;
+	color: #FF0000;
+	background-color: #FFFF99;
+	text-indent: 5px;
+	text-align: center;
+	font-size: large;
+	letter-spacing: 1em;
+	padding: 10px;
+}
+
+/* Styles ajoutés le 16 février 2026 pour les tableaux "Sommaire de cette page" présents sur toutes les pages Python */
+
+#sommaire { /* configuration globale du tableau */
+          border-style: solid; /* bordure en trait plein */
+          border-width: 4; /* largeur de la bordure en pixels */
+          border-collapse: collapse; /* cellules collées */
+          }
+
+#sommaire td { /* chaque cellule du tableau */
+          border-style: solid; /* bordure en trait plein */
+          border-width: 4; /* largeur de la bordure en pixels */
+          text-align:left; /* texte aligné ŕ gauche (pour les liens) */
+          width:700px; /* largeur de la cellule en pixels */
+          /*height:20px;hauteur de la cellule en pixels */
+          border-color:#FF6600; /* couleur de la bordure */
+		  font-size:18px; /* taille du texte (titre et liens) dans tout le tableau */
+		  padding: 6px; /* marge intérieure des cellules */
+		  
+          }
+
+#sommaire td ul { /* les listes qui sont dans le tableau */
+	list-style-type:none;
+	line-height:28px;
+	list-style-image:url("images/fleche_python.png")
+	}
+	
+#sommaire td a { /* les liens qui sont dans le tableau */
+	display:block;
+	}
+
+#sommaire td a:hover { /* les liens qui sont dans le tableau lorsque le lien est survolé par la souris */
+           color:#FFFFFF;
+           text-decoration:none; 
+           font-weight:bold;
+           background-color:#FF0000; 
+           border:double; 
+           border-color:#FFFF00; 
+           padding:12px
+          }
+
+#sommaire tr:first-child { /* premičre ligne du tableau */
+          color: #FFFF00; /* couleur du texte */
+          background-color:#FFCC00; /* couleur du fond */
+          font-weight:bold; /* texte en gras */
+          }
+
+#sommaire td:first-child { /* premičre colonne du tableau */
+		width:150px; /* largeur de la cellule en pixels */
+		text-align:center; /* texte centré horizontalement (titre et premičre colonne) */
+        }
+
