@@ -4,7 +4,7 @@
   const meta = document.getElementById("st-meta"), zone = document.getElementById("quiz-list-zone");
   const boite = document.createElement("div");
   zone.before(boite);
-  new MutationObserver(() => {
+  const afficher = () => {
     const classe = (meta.textContent.match(/Classe : (.*?) \|/) || [])[1];
     const liste = (window.FORMATIONS || []).filter((f) => !f.classes?.length || f.classes.some((c) => norme(c) === norme(classe)));
     boite.textContent = "";
@@ -16,5 +16,11 @@
       a.style.cssText = "display:block;margin:6px 0";
       boite.append(a);
     });
-  }).observe(meta, { childList: true, characterData: true, subtree: true });
+  };
+  new MutationObserver(afficher).observe(meta, { childList: true, characterData: true, subtree: true });
+  // recharge toujours la dernière liste, sans passer par le cache du navigateur
+  const script = document.createElement("script");
+  script.src = "formation/liste.js?v=" + Date.now();
+  script.onload = afficher;
+  document.body.append(script);
 })();
