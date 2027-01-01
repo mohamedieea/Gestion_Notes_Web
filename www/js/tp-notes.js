@@ -1,5 +1,5 @@
 /* Salle TP : choisir la note affichée, la modifier par élève ou pour tous */
-(function () {
+function demarrer() {
   const app = window.app, $ = (id) => document.getElementById(id);
   const station = document.querySelector("#tp-classe")?.closest(".tab-panel");
   if (!app || !station) return;
@@ -70,4 +70,7 @@
     app.store.save(); $("tpn-annuler").hidden = true; app.renderTpRoomGrid();
   };
   app.renderTpRoomGrid();
-})();
+}
+// app.js ne crée window.app qu’au DOMContentLoaded : on attend la fin du chargement
+if (document.readyState === "complete") demarrer();
+else window.addEventListener("load", demarrer);
