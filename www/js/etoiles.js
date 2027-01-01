@@ -15,39 +15,13 @@
     .reduce((t, x) => t + x.pts, 0);
   const solde = (s, sem) => (num(s.notes?.[sem]?.cahier) || 0) - retires(s, sem) + preleves(s, sem) - donnes(s, sem);
   const disponible = (s, sem) => Math.max(0, solde(s, sem));
-  // bonus insuffisant : on retire le manque sur Contrôle 3, Contrôle 4 ou Activité seulement
   const RETRAIT_SUR = { activite: "Activité", cc3: "Contrôle 3", cc4: "Contrôle 4" };
-  function prelever(s, sem, premier, manque) {
-    const prel = [];
-    [premier, ...Object.keys(RETRAIT_SUR).filter((c) => c !== premier)].forEach((c) => {
-      const v = note(s, sem, c), pts = v === null ? 0 : Math.min(v, manque);
-      if (pts <= 0) return;
-      ecrire(s, sem, c, v - pts); prel.push({ ctrl: c, pts }); manque -= pts;
-    });
-    return prel;
-  }
-  // après les bonus : retire les soldes négatifs
-  function appliquerRetraits(cibles, sem, premier, lot) {
-    let n = 0;
-    cibles.forEach((s) => {
-      if (solde(s, sem) >= 0) return;
-      const pris = prelever(s, sem, premier, -solde(s, sem));
-      (s.prelevements = s.prelevements || []).push(...pris.map((x) => ({ ...x, sem, lot })));
-      if (pris.length) n++;
-    });
-    return n;
-  }
   // remet sur la note un retrait enregistré (x.pts peut être rendu en partie)
   function remettre(s, x, pts) {
     const v = note(s, x.sem, x.ctrl);
     if (v !== null) ecrire(s, x.sem, x.ctrl, Math.min(20, v + pts));
     x.pts -= pts;
     if (x.pts <= 0) s.prelevements.splice(s.prelevements.indexOf(x), 1);
-  }
-  function annulerRetraits(cibles, sem) {
-    const dernier = Math.max(0, ...cibles.flatMap((s) => (s.prelevements || []).filter((x) => x.sem === sem).map((x) => x.lot)));
-    cibles.forEach((s) => (s.prelevements || []).filter((x) => x.sem === sem && x.lot === dernier).forEach((x) => remettre(s, x, x.pts)));
-    return dernier > 0;
   }
   // étoile retirée : rend ce qui n'est plus dû
   function restituer(s, sem) {
@@ -59,52 +33,73 @@
     const v = note(s, p.sem, x.ctrl);
     if (v !== null) ecrire(s, p.sem, x.ctrl, Math.min(20, v + x.pts));
   });
-  // 3e meilleure note de la classe, calculée sans les bonus déjà distribués
-  const seuil = (classe, sem, c) => {
-    const v = classe.map((s) => [note(s, sem, c), donnes(s, sem, c)]).filter((x) => x[0] !== null).map((x) => x[0] - x[1]).sort((x, y) => y - x);
-    return v.length ? v[Math.min(2, v.length - 1)] : null;
-  };
-  const ecrire = (s, sem, c, v) => { s.notes[sem][c] = String(v); if (c === "cc3") s.notes[sem].tp = String(v); };
-  function distribuer(classe, cibles, sem, c, lot) {
-    const limite = seuil(classe, sem, c);
-    let n = 0;
-    cibles.forEach((s) => {
-      const v = note(s, sem, c);
-      if (v === null || limite === null) return;
-      const pts = Math.floor(Math.min(disponible(s, sem), limite - v) * 4) / 4;
-      if (pts <= 0) return;
-      ecrire(s, sem, c, v + pts);
+  const ecrire = (s, sem, c, v) => { v = Math.round(v * 100) / 100; s.notes[sem][c] = String(v); if (c === "cc3") s.notes[sem].tp = String(v); };
+  const AUTRES = ["cc3", "cc4"]; // seuls contrôles touchés par le bonus négatif
+  const POSITIF = ["cc1", "cc2", ...AUTRES]; // le bonus positif peut monter les 4 contrôles
+  const PLANCHER = { activite: 10, cc3: 9, cc4: 9 };
+  const quart = (v) => Math.floor(v * 4 + 1e-6) / 4;
+  // bonus positif : Activité d'abord si elle est en retard, puis toujours la note la plus basse
+  function ajouter(s, sem, lot) {
+    let reste = quart(disponible(s, sem));
+    const notes = {};
+    ["activite", ...POSITIF].forEach((c) => { const v = note(s, sem, c); if (v !== null) notes[c] = v; });
+    const gains = {};
+    const monter = (c, pas) => { notes[c] += pas; gains[c] = (gains[c] || 0) + pas; reste -= pas; };
+    if ("activite" in notes) {
+      const cible = Math.min(20, Math.max(notes.activite, ...POSITIF.filter((c) => c in notes).map((c) => notes[c])));
+      const pas = quart(Math.min(reste, cible - notes.activite));
+      if (pas > 0) monter("activite", pas);
+    }
+    while (reste >= 0.25) {
+      const c = Object.keys(notes).filter((k) => notes[k] <= 19.75).sort((a, b) => notes[a] - notes[b])[0];
+      if (!c) break;
+      monter(c, 0.25);
+    }
+    Object.entries(gains).forEach(([c, pts]) => {
+      ecrire(s, sem, c, notes[c]);
       (s.distributions = s.distributions || []).push({ sem, ctrl: c, pts, lot });
-      n++;
     });
-    return n;
+    return Object.keys(gains).length > 0;
   }
-  const BASE = 12, HAUT = 15; // note d'Activité de départ, et seuil « bon élève »
-  // si tous les contrôles saisis dépassent 15, le bonus monte l'Activité vers leur moyenne
-  function equilibrer(cibles, sem, lot) {
-    let n = 0;
-    cibles.forEach((s) => {
-      const notes = Object.keys(CTRL).map((c) => note(s, sem, c)).filter((v) => v !== null);
-      const act = note(s, sem, "activite");
-      if (!notes.length || act === null || !notes.every((v) => v > HAUT)) return;
-      const moyenne = notes.reduce((a, b) => a + b, 0) / notes.length;
-      const pts = Math.floor(Math.min(disponible(s, sem), moyenne - act) * 4) / 4;
-      if (pts <= 0) return;
-      ecrire(s, sem, "activite", act + pts);
-      (s.distributions = s.distributions || []).push({ sem, ctrl: "activite", pts, lot });
-      n++;
-    });
-    return n;
-  }
-  function annuler(cibles, sem, c) {
-    const lots = cibles.flatMap((s) => (s.distributions || []).filter((d) => d.sem === sem && d.ctrl === c).map((d) => d.lot));
-    const dernier = Math.max(0, ...lots);
-    cibles.forEach((s) => (s.distributions || []).filter((d) => d.lot === dernier && d.sem === sem && d.ctrl === c).forEach((d) => {
+  // bonus négatif : Activité jusqu'à 10, puis Contrôles 3 et 4 (la plus haute d'abord) jusqu'à 9
+  function retirer(s, sem, lot) {
+    let manque = -solde(s, sem), n = 0;
+    const ordre = ["activite", ...[...AUTRES].sort((a, b) => (note(s, sem, b) ?? 0) - (note(s, sem, a) ?? 0))];
+    ordre.forEach((c) => {
       const v = note(s, sem, c);
-      if (v !== null) ecrire(s, sem, c, v - d.pts);
-      s.distributions.splice(s.distributions.indexOf(d), 1);
-    }));
+      const pts = v === null ? 0 : Math.round(Math.max(0, Math.min(manque, v - PLANCHER[c])) * 100) / 100;
+      if (pts <= 0) return;
+      ecrire(s, sem, c, v - pts);
+      (s.prelevements = s.prelevements || []).push({ sem, ctrl: c, pts, lot });
+      manque -= pts; n++;
+    });
+    return n > 0;
+  }
+  const distribuer = (classe, sem, lot) => classe.filter((s) => solde(s, sem) < 0 ? retirer(s, sem, lot) : ajouter(s, sem, lot)).length;
+  // défait la dernière distribution (ajouts et retraits)
+  function annuler(classe, sem) {
+    const lots = classe.flatMap((s) => [...(s.distributions || []), ...(s.prelevements || [])].filter((d) => d.sem === sem).map((d) => d.lot));
+    const dernier = Math.max(0, ...lots);
+    classe.forEach((s) => {
+      (s.distributions || []).filter((d) => d.sem === sem && d.lot === dernier).forEach((d) => {
+        const v = note(s, sem, d.ctrl);
+        if (v !== null) ecrire(s, sem, d.ctrl, v - d.pts);
+        s.distributions.splice(s.distributions.indexOf(d), 1);
+      });
+      (s.prelevements || []).filter((x) => x.sem === sem && x.lot === dernier).forEach((x) => remettre(s, x, x.pts));
+    });
     return dernier > 0;
+  }
+  // « Activité : base » : note vide = base, sinon cumul plafonné à 20
+  function cumulerBase(classe, sem, base) {
+    let n = 0;
+    classe.forEach((s) => {
+      const v = note(s, sem, "activite"), total = Math.min(20, (v ?? 0) + base);
+      if (total === v) return;
+      (s.notes = s.notes || {})[sem] = s.notes[sem] || {};
+      ecrire(s, sem, "activite", total); n++;
+    });
+    return n;
   }
   const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
   let autorise = false, depart = null, boite = null, semestre = "S1";
@@ -131,70 +126,45 @@
       return autorise;
     }
 
-    const listeControles = () => {
-      const c = el("select");
-      Object.entries(CTRL).filter(([k]) => k === "cc3" || k === "cc4").forEach(([k, v]) => c.append(el("option", { value: k, textContent: v })));
-      return c;
-    };
-
-    // distribution à toute la classe
+    // barre du plan : base d'Activité et distribution des bonus
     const barre = section.querySelector(".pp-bar");
     if (barre) {
-      const ctrl = listeControles(), sem = el("select");
+      const sem = el("select");
       ["S1", "S2"].forEach((x) => sem.append(el("option", { value: x, textContent: x })));
-      const lancer = (defaire) => {
-        const classe = app.store.getClassStudents(document.getElementById("pp-cls").value);
-        if (!autorise) autorise = window.prompt("Mot de passe TP :") === String(app.store.state.config?.password_tp || "2412");
-        if (!autorise) return app.showToast("❌ Mot de passe TP incorrect.");
-        if (!window.confirm(`${defaire ? "Annuler la dernière distribution" : "Distribuer les bonus"} — ${CTRL[ctrl.value]} (${sem.value}) ?`)) return;
-        const r = defaire ? annuler(classe, sem.value, ctrl.value) : distribuer(classe, classe, sem.value, ctrl.value, Date.now());
-        if (r) app.store.save();
-        app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} note(s) augmentée(s).`);
-        fermer();
-      };
+      const classeActive = () => app.store.getClassStudents(document.getElementById("pp-cls").value);
       const autoriser = () => {
         if (!autorise) autorise = window.prompt("Mot de passe TP :") === String(app.store.state.config?.password_tp || "2412");
         if (!autorise) app.showToast("❌ Mot de passe TP incorrect.");
         return autorise;
       };
-      const activite = (action) => {
-        const classe = app.store.getClassStudents(document.getElementById("pp-cls").value), k = sem.value;
-        if (!autoriser()) return;
-        let r = 0;
-        if (action === "base") {
-          if (!window.confirm(`Mettre ${BASE} en Activité (${k}) aux élèves sans note ?`)) return;
-          const zeros = window.confirm("Remplacer aussi les notes 0 ? (OK = oui, Annuler = non)");
-          classe.forEach((s) => {
-            const v = note(s, k, "activite");
-            if (v !== null && !(zeros && v === 0)) return;
-            (s.notes = s.notes || {})[k] = s.notes[k] || {};
-            s.notes[k].activite = String(BASE); r++;
-          });
-        } else if (action === "equilibrer") {
-          if (!window.confirm(`Équilibrer l’Activité (${k}) avec le bonus ?`)) return;
-          r = equilibrer(classe, k, Date.now());
-        } else r = annuler(classe, k, "activite") ? 1 : 0;
+      const zone = el("div", { hidden: true, style: "flex-basis:100%;display:none;gap:8px;align-items:center;flex-wrap:wrap" });
+      const montrer = (oui) => { zone.hidden = !oui; zone.style.display = oui ? "flex" : "none"; };
+      const valeur = el("input", { type: "number", min: 0.25, max: 20, step: 0.25, value: 12, style: "width:90px" });
+      const appliquer = () => {
+        const base = num(valeur.value), k = sem.value;
+        if (base === null || base <= 0 || base > 20) return app.showToast("La valeur doit être entre 0,25 et 20.");
+        if (!autoriser() || !window.confirm(`Ajouter ${base} à l’Activité (${k}) de toute la classe ? Maximum 20.`)) return;
+        const r = cumulerBase(classeActive(), k, base);
         if (r) app.store.save();
-        app.showToast(!r ? "Aucune note à modifier." : action === "annuler" ? "Équilibrage annulé." : `${r} note(s) d’Activité modifiée(s).`);
+        app.showToast(r ? `${r} note(s) d’Activité modifiée(s).` : "Aucune note à modifier.");
+        montrer(false); fermer();
+      };
+      zone.append(el("label", { textContent: "Points d’Activité : " }), valeur,
+        el("button", { type: "button", textContent: "Appliquer", onclick: appliquer }),
+        el("button", { type: "button", textContent: "Fermer", onclick: () => montrer(false) }));
+      const lancer = (defaire) => {
+        const k = sem.value;
+        if (!autoriser() || !window.confirm(`${defaire ? "Annuler la dernière distribution" : "Distribuer les bonus"} (${k}) ?`)) return;
+        const r = defaire ? annuler(classeActive(), k) : distribuer(classeActive(), k, Date.now());
+        if (r) app.store.save();
+        app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} élève(s) : notes mises à jour.`);
         fermer();
       };
-      [["Activité : base 12", "base"], ["⚖️ Équilibrer l’Activité", "equilibrer"], ["↩ Annuler l’équilibrage", "annuler"]]
-        .forEach(([t, a]) => barre.append(el("button", { type: "button", textContent: t, onclick: () => activite(a) })));
-      const premier = el("select");
-      Object.entries(RETRAIT_SUR).forEach(([k, v]) => premier.append(el("option", { value: k, textContent: "Retirer d’abord sur " + v })));
-      const retraits = (defaire) => {
-        const classe = app.store.getClassStudents(document.getElementById("pp-cls").value), k = sem.value;
-        if (!autoriser()) return;
-        if (!window.confirm(`${defaire ? "Annuler les derniers retraits" : "Appliquer les retraits (les bonus sont-ils déjà distribués ?)"} — ${k}`)) return;
-        const r = defaire ? annulerRetraits(classe, k) : appliquerRetraits(classe, k, premier.value, Date.now());
-        if (r) app.store.save();
-        app.showToast(!r ? "Aucune note à modifier." : defaire ? "Retraits annulés." : `${r} élève(s) : retrait appliqué.`);
-        fermer();
-      };
-      barre.append(premier, el("button", { type: "button", textContent: "➖ Appliquer les retraits", onclick: () => retraits(false) }),
-        el("button", { type: "button", textContent: "↩ Annuler les retraits", onclick: () => retraits(true) }));
-      barre.append(sem, ctrl, el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
-        el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }));
+      barre.append(sem,
+        el("button", { type: "button", textContent: "Activité : base 12", onclick: () => montrer(zone.hidden) }),
+        el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
+        el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }),
+        zone);
     }
 
     function ouvrir(mat) {
