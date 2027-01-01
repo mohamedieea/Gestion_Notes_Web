@@ -7,7 +7,9 @@
   const num = (v) => (v === "" || v == null || isNaN(parseFloat(v)) ? null : parseFloat(v));
   const note = (s, sem, c) => num(c === "cc3" ? (s.notes?.[sem]?.cc3 || s.notes?.[sem]?.tp) : s.notes?.[sem]?.[c]);
   const donnes = (s, sem, c) => (s.distributions || []).filter((d) => d.sem === sem && (!c || d.ctrl === c)).reduce((t, d) => t + d.pts, 0);
-  const disponible = (s, sem) => Math.max(0, (num(s.notes?.[sem]?.cahier) || 0) - (Number(s.etoiles) || 0) * RETRAIT - donnes(s, sem));
+  // points retirés : ceux choisis à chaque étoile (4 si non précisé)
+  const retires = (s) => Array.from({ length: Number(s.etoiles) || 0 }, (_, i) => s.perturbations?.[i]?.points ?? RETRAIT).reduce((a, b) => a + b, 0);
+  const disponible = (s, sem) => Math.max(0, (num(s.notes?.[sem]?.cahier) || 0) - retires(s) - donnes(s, sem));
   // 3e meilleure note de la classe, calculée sans les bonus déjà distribués
   const seuil = (classe, sem, c) => {
     const v = classe.map((s) => [note(s, sem, c), donnes(s, sem, c)]).filter((x) => x[0] !== null).map((x) => x[0] - x[1]).sort((x, y) => y - x);
@@ -24,6 +26,23 @@
       if (pts <= 0) return;
       ecrire(s, sem, c, v + pts);
       (s.distributions = s.distributions || []).push({ sem, ctrl: c, pts, lot });
+      n++;
+    });
+    return n;
+  }
+  const BASE = 12, HAUT = 15; // note d'Activité de départ, et seuil « bon élève »
+  // si tous les contrôles saisis dépassent 15, le bonus monte l'Activité vers leur moyenne
+  function equilibrer(cibles, sem, lot) {
+    let n = 0;
+    cibles.forEach((s) => {
+      const notes = Object.keys(CTRL).map((c) => note(s, sem, c)).filter((v) => v !== null);
+      const act = note(s, sem, "activite");
+      if (!notes.length || act === null || !notes.every((v) => v > HAUT)) return;
+      const moyenne = notes.reduce((a, b) => a + b, 0) / notes.length;
+      const pts = Math.floor(Math.min(disponible(s, sem), moyenne - act) * 4) / 4;
+      if (pts <= 0) return;
+      ecrire(s, sem, "activite", act + pts);
+      (s.distributions = s.distributions || []).push({ sem, ctrl: "activite", pts, lot });
       n++;
     });
     return n;
@@ -84,6 +103,34 @@
         app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} note(s) augmentée(s).`);
         fermer();
       };
+      const autoriser = () => {
+        if (!autorise) autorise = window.prompt("Mot de passe TP :") === String(app.store.state.config?.password_tp || "2412");
+        if (!autorise) app.showToast("❌ Mot de passe TP incorrect.");
+        return autorise;
+      };
+      const activite = (action) => {
+        const classe = app.store.getClassStudents(document.getElementById("pp-cls").value), k = sem.value;
+        if (!autoriser()) return;
+        let r = 0;
+        if (action === "base") {
+          if (!window.confirm(`Mettre ${BASE} en Activité (${k}) aux élèves sans note ?`)) return;
+          const zeros = window.confirm("Remplacer aussi les notes 0 ? (OK = oui, Annuler = non)");
+          classe.forEach((s) => {
+            const v = note(s, k, "activite");
+            if (v !== null && !(zeros && v === 0)) return;
+            (s.notes = s.notes || {})[k] = s.notes[k] || {};
+            s.notes[k].activite = String(BASE); r++;
+          });
+        } else if (action === "equilibrer") {
+          if (!window.confirm(`Équilibrer l’Activité (${k}) avec le bonus ?`)) return;
+          r = equilibrer(classe, k, Date.now());
+        } else r = annuler(classe, k, "activite") ? 1 : 0;
+        if (r) app.store.save();
+        app.showToast(!r ? "Aucune note à modifier." : action === "annuler" ? "Équilibrage annulé." : `${r} note(s) d’Activité modifiée(s).`);
+        fermer();
+      };
+      [["Activité : base 12", "base"], ["⚖️ Équilibrer l’Activité", "equilibrer"], ["↩ Annuler l’équilibrage", "annuler"]]
+        .forEach(([t, a]) => barre.append(el("button", { type: "button", textContent: t, onclick: () => activite(a) })));
       barre.append(sem, ctrl, el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
         el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }));
     }
@@ -99,14 +146,17 @@
       const motif = el("select");
       ["Bavardage", "Téléphone", "Déplacement sans autorisation", "Manque de respect", "Usage interdit du poste", "Autre"].forEach((m) => motif.append(el("option", { textContent: m, value: m })));
       const historique = el("ul", { style: "text-align:left;max-height:110px;overflow:auto;margin:6px 0" });
-      (s.perturbations || []).forEach((p) => historique.append(el("li", { textContent: `${p.date} : ${p.motif}` })));
+      (s.perturbations || []).forEach((p) => historique.append(el("li", { textContent: `${p.date} : ${p.motif} (−${p.points ?? RETRAIT})` })));
+      const points = el("input", { type: "number", min: RETRAIT, max: 20, step: 0.25, value: RETRAIT, readOnly: n === 0, style: "width:80px" });
       const changer = (pas) => {
         if (!permis(mdp)) return;
         const nouveau = Math.min(MAX, Math.max(0, n + pas));
         if (nouveau === n) return;
+        const retrait = n === 0 ? RETRAIT : num(points.value);
+        if (pas > 0 && (retrait === null || retrait < RETRAIT || retrait > 20)) return app.showToast(`Points à retirer : de ${RETRAIT} à 20.`);
         s.etoiles = nouveau;
         s.perturbations = s.perturbations || [];
-        if (pas > 0) s.perturbations.push({ date: new Date().toLocaleDateString("fr-FR"), motif: motif.value });
+        if (pas > 0) s.perturbations.push({ date: new Date().toLocaleDateString("fr-FR"), motif: motif.value, points: retrait });
         else s.perturbations.pop(); // retire la dernière étoile et son motif
         app.store.save(); ouvrir(mat); badges();
       };
@@ -131,9 +181,10 @@
       boite.append(
         el("b", { textContent: s.nom }),
         el("div", { textContent: "★".repeat(n) + "☆".repeat(MAX - n), style: "font-size:1.8rem;color:#d97706" }),
-        el("div", { textContent: `${n} étoile(s) — bonus cumulé : ${num(actuel) || 0} — disponible : ${disponible(s, sem)}` }),
+        el("div", { textContent: `${n} étoile(s) — retirés : ${retires(s)} — bonus cumulé : ${num(actuel) || 0} — disponible : ${disponible(s, sem)}` }),
         el("div", {}), 
         el("div", { textContent: "Motif : " }), motif, el("br"),
+        el("div", { textContent: n === 0 ? "Points retirés par la 1re étoile :" : "Points retirés par cette étoile :" }), points, el("br"),
         el("button", { type: "button", textContent: "− étoile", onclick: () => changer(-1) }), " ",
         el("button", { type: "button", textContent: "+ étoile", onclick: () => changer(1) }), " ", mdp,
         historique,
@@ -145,6 +196,9 @@
       );
       document.body.append(boite);
     }
+
+    // le panneau ne doit pas rester ouvert sur une autre page
+    document.addEventListener("click", (e) => { if (e.target.closest(".nav-btn")) fermer(); }, true);
 
     // en phase de capture : le plan redessine les jetons au relâchement
     section.addEventListener("pointerdown", (e) => {
