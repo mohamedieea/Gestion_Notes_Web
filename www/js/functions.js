@@ -606,15 +606,15 @@ class ExportService {
       ];
       const row2 = [
         "", "", "",
-        "C1", "C2", "Activité", "NOTE DU TP", "", "", "MOY",
-        "C1", "C2", "Activité", "NOTE DU TP", "", "", "MOY",
+        "Contrôle 1", "Contrôle 2", "Activité", "NOTE DU TP", "", "", "MOY",
+        "Contrôle 1", "Contrôle 2", "Activité", "NOTE DU TP", "", "", "MOY",
         "",
         ...absenceDates.map(() => "")
       ];
       const row3 = [
         "", "", "",
-        "", "", "", "cahier", "C3", "C4", "",
-        "", "", "", "cahier", "C3", "C4", "",
+        "", "", "", "Bonus", "Contrôle 3", "Contrôle 4", "",
+        "", "", "", "Bonus", "Contrôle 3", "Contrôle 4", "",
         "",
         ...absenceDates.map(() => "")
       ];

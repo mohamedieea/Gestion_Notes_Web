@@ -1560,10 +1560,10 @@ class AppController {
     document.getElementById("el-details-box").textContent =
       `Classe : ${cls}   |   Semestre : ${sem}   |   Massar : ${stu.matricule}\n` +
       `----------------------------------------------------------------------\n` +
-      `• C1 : ${fmtNote(notesSem.cc1)}        |  • C2 : ${fmtNote(notesSem.cc2)}\n` +
-      `• C3 (TP1) : ${fmtNote(notesSem.cc3)} |  • C4 (TP2) : ${fmtNote(notesSem.cc4)}\n` +
-      `• Activités : ${fmtNote(notesSem.activite)} |  • Cahier : ${fmtNote(notesSem.cahier)}\n` +
-      `• Bonus : ${bonusVal >= 0 ? "+" : ""}${bonusVal}\n` +
+      `• Contrôle 1 : ${fmtNote(notesSem.cc1)}        |  • Contrôle 2 : ${fmtNote(notesSem.cc2)}\n` +
+      `• Contrôle 3 : ${fmtNote(notesSem.cc3)} |  • Contrôle 4 : ${fmtNote(notesSem.cc4)}\n` +
+      `• Activités : ${fmtNote(notesSem.activite)} |  • Bonus : ${fmtNote(notesSem.cahier)}\n` +
+      `• Ajustement : ${bonusVal >= 0 ? "+" : ""}${bonusVal}\n` +
       `----------------------------------------------------------------------\n` +
       `Décision : ${decision}`;
 

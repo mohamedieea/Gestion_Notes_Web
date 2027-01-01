@@ -13,7 +13,7 @@
     return +Math.max(0, Math.min(20, base + (parseFloat(bonus) || 0))).toFixed(2);
   };
 
-  const COLS = [["C1", (n) => n.cc1], ["C2", (n) => n.cc2], ["Activité", (n) => n.activite], ["C3", tp], ["C4", (n) => n.cc4]];
+  const COLS = [["Contrôle 1", (n) => n.cc1], ["Contrôle 2", (n) => n.cc2], ["Activité", (n) => n.activite], ["Contrôle 3", tp], ["Contrôle 4", (n) => n.cc4]];
 
   window.addEventListener("load", () => {
     const tbody = document.getElementById("classes-tbody"), wrap = tbody?.closest(".table-wrapper");

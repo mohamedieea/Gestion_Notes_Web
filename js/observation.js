@@ -37,7 +37,7 @@
     maj();
   }
 
-  // Espace élève : même calcul que l'application (Activité 0,25, sans Cahier)
+  // Espace élève : même calcul que l'application (Activité 0,25, sans Bonus)
   function eleve() {
     const barre = document.getElementById("st-notes-bar");
     if (!barre) return;
@@ -50,7 +50,7 @@
         n[p.querySelector("small").textContent] = lire(p.querySelector("strong").textContent);
       });
       const act = n["Activité"] ?? null;
-      const autres = [n.C1, n.C2, n["C3 (TP1)"], n["C4 (TP2)"]].filter((v) => v != null);
+      const autres = [n["Contrôle 1"], n["Contrôle 2"], n["Contrôle 3"], n["Contrôle 4"]].filter((v) => v != null);
       const moy = autres.length ? autres.reduce((a, b) => a + b, 0) / autres.length : null;
       const m = moy === null ? act : act === null ? moy : moy * 0.75 + act * 0.25;
       const [, texte, couleur] = niveau(m === null ? null : +m.toFixed(2));

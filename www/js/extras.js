@@ -10,7 +10,7 @@
 
   function bulletin({ s, c, n }) {
     const cfg = window.app.store.state.config;
-    const lignes = [["cc1","C1"],["cc2","C2"],["activite","Activité"],["cahier","Cahier"],["cc3","C3 (TP1)"],["cc4","C4 (TP2)"]]
+    const lignes = [["cc1","Contrôle 1"],["cc2","Contrôle 2"],["activite","Activité"],["cahier","Bonus"],["cc3","Contrôle 3"],["cc4","Contrôle 4"]]
       .map(([k, l]) => `<tr><th>${l}</th><td>${h(s.notes?.S1?.[k] || "-")}</td><td>${h(s.notes?.S2?.[k] || "-")}</td></tr>`).join("");
     return `<section><h3>${h(cfg.etablissement)}</h3><p>${h(cfg.matiere)} — ${h(cfg.annee_scolaire)} — Prof : ${h(cfg.professeur)}</p>
       <h2>Fiche de notes</h2><p><b>${h(s.nom)}</b><br>Classe ${h(c)} — N° ${n} — Massar ${h(s.matricule)}</p>

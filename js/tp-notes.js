@@ -3,7 +3,7 @@ function demarrer() {
   const app = window.app, $ = (id) => document.getElementById(id);
   const station = document.querySelector("#tp-classe")?.closest(".tab-panel");
   if (!app || !station) return;
-  const CHAMPS = { cc3: "C3 / TP", cc1: "Contrôle 1", cc2: "Contrôle 2", cc4: "Contrôle 4", activite: "Activité", moy: "Moyenne (lecture seule)" };
+  const CHAMPS = { cc3: "Contrôle 3", cc1: "Contrôle 1", cc2: "Contrôle 2", cc4: "Contrôle 4", cahier: "Bonus", activite: "Activité", moy: "Moyenne (lecture seule)" };
   const barre = document.createElement("div");
   barre.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;margin-bottom:8px;background:#e0f2fe;color:#0f172a;border-radius:8px";
   barre.innerHTML = `<label><b>Note affichée :</b> <select id="tpn-champ">${Object.entries(CHAMPS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
@@ -45,6 +45,7 @@ function demarrer() {
       i.value = lire(s); i.readOnly = c === "moy"; i.title = `${s.nom} : ${CHAMPS[c]}`; colorer(i);
       i.addEventListener("input", () => {
         if (c === "moy" || i.validity.badInput || !valide(i.value)) { i.style.background = "#fca5a5"; return; }
+        if (c === "cahier" && Number(i.value) > window.plafondBonus(s)) { i.style.background = "#fca5a5"; return app.showToast(`Bonus limité à ${window.plafondBonus(s)}/20 (étoiles).`); }
         ecrire(s, k, c, i.value); app.store.save(); colorer(i); resume();
       });
     });
@@ -61,7 +62,7 @@ function demarrer() {
     if ($("tpn-pin").value !== (app.appConfigService.getConfig().password_tp || "2412")) return app.showToast("❌ Mot de passe TP incorrect.");
     const cibles = cases().map((i) => eleve(i.dataset.mat)).filter((s) => s && (!$("tpn-vides").checked || lire(s) === ""));
     avant = cibles.map((s) => ({ s, k, c, cc: notes(s, k)[c] ?? "", tp: notes(s, k).tp ?? "" }));
-    cibles.forEach((s) => ecrire(s, k, c, v));
+    cibles.forEach((s) => ecrire(s, k, c, c === "cahier" ? String(Math.min(Number(v), window.plafondBonus(s))) : v));
     app.store.save(); $("tpn-pin").value = ""; $("tpn-annuler").hidden = !cibles.length;
     app.renderTpRoomGrid(); app.showToast(`${cibles.length} note(s) modifiée(s).`);
   };

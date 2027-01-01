@@ -492,8 +492,8 @@
         `Classe : ${currentClass} | Code Massar : ${currentStudent.matricule} | Semestre : ${semRef}`;
 
       const cols = [
-        { k: "cc1", l: "C1" }, { k: "cc2", l: "C2" }, { k: "activite", l: "Activité" },
-        { k: "cahier", l: "Cahier" }, { k: "cc3", l: "C3 (TP1)" }, { k: "cc4", l: "C4 (TP2)" }
+        { k: "cc1", l: "Contrôle 1" }, { k: "cc2", l: "Contrôle 2" }, { k: "activite", l: "Activité" },
+        { k: "cahier", l: "Bonus" }, { k: "cc3", l: "Contrôle 3" }, { k: "cc4", l: "Contrôle 4" }
       ];
       document.getElementById("st-notes-bar").innerHTML = cols.map((c) => `
         <div class="note-pill"><small>${c.l}</small><strong>${notes[c.k] !== "" && notes[c.k] !== undefined ? notes[c.k] : "-"}</strong></div>

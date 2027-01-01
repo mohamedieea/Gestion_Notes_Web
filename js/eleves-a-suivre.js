@@ -2,7 +2,7 @@
 (function () {
   const el = (tag, props = {}, ...enfants) => { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; };
   const num = (v) => (v === "" || v == null || isNaN(parseFloat(v)) ? null : parseFloat(v));
-  const CHAMPS = [["C1", (n) => n.cc1], ["C2", (n) => n.cc2], ["C3/TP", (n) => (n.cc3 !== "" && n.cc3 != null ? n.cc3 : n.tp)], ["C4", (n) => n.cc4], ["Activité", (n) => n.activite]];
+  const CHAMPS = [["Contrôle 1", (n) => n.cc1], ["Contrôle 2", (n) => n.cc2], ["Contrôle 3", (n) => (n.cc3 !== "" && n.cc3 != null ? n.cc3 : n.tp)], ["Contrôle 4", (n) => n.cc4], ["Activité", (n) => n.activite]];
 
   function analyser(eleves, sem) {
     const commences = CHAMPS.filter(([, f]) => eleves.some((s) => num(f(s.notes?.[sem] || {})) !== null));
