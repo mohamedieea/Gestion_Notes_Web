@@ -5,7 +5,7 @@
   const APP_STATE_KEY = 'gestion_notes_ibn_alyassamine_v8';
 
   const quizzes = [
-    { id: 'systeme', name: 'Système d’exploitation', url: 'www/systeme/index.html' },
+    { id: 'systeme', name: 'Système d’exploitation', url: 'systeme/index.html' },
     ...Array.from({ length: 6 }, (_, i) => ({
       id: 'word-' + (i + 1),
       name: 'Word — Quiz ' + (i + 1),
@@ -69,8 +69,8 @@
     zone.innerHTML = '<legend>➕ Ajouter un quiz du dossier www</legend>' +
       '<input id="qm-nom" placeholder="Nom du quiz"> ' +
       '<select id="qm-module">' + MODULES.map(m => '<option>' + m + '</option>').join('') + '</select> ' +
-      '<input id="qm-chemin" list="qm-chemins" placeholder="www/dossier/quiz.html" style="min-width:230px">' +
-      '<datalist id="qm-chemins"><option value="www/jeux.html"><option value="www/systeme/data/domadd.html"></datalist> ' +
+      '<input id="qm-chemin" list="qm-chemins" placeholder="dossier/quiz.html" style="min-width:230px">' +
+      '<datalist id="qm-chemins"><option value="jeux.html"><option value="systeme/data/domadd.html"></datalist> ' +
       '<button type="button" id="qm-ajouter" class="btn-outline">Ajouter</button> ' +
       '<button type="button" id="qm-retirer" class="btn-outline">Retirer le quiz ajouté sélectionné</button>';
     el('qm-list').before(zone);
@@ -149,7 +149,7 @@
   });
 
   function normalizeQuizUrl(id, rawUrl) {
-    const def = quizMap[id]?.url || 'www/systeme/index.html';
+    const def = quizMap[id]?.url || 'systeme/index.html';
     const val = String(rawUrl || '').trim();
     if (!val) return def;
     if (id !== 'systeme' && (/\/index\.html$/i.test(val) || val.includes('systeme/index.html'))) {
