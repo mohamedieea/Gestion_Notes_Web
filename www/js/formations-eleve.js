@@ -1,11 +1,12 @@
 /* Affiche à l'élève les formations de sa classe (liste dans formation/liste.js) */
 (function () {
+  const norme = (c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, "");
   const meta = document.getElementById("st-meta"), zone = document.getElementById("quiz-list-zone");
   const boite = document.createElement("div");
   zone.before(boite);
   new MutationObserver(() => {
     const classe = (meta.textContent.match(/Classe : (.*?) \|/) || [])[1];
-    const liste = (window.FORMATIONS || []).filter((f) => !f.classes?.length || f.classes.includes(classe));
+    const liste = (window.FORMATIONS || []).filter((f) => !f.classes?.length || f.classes.some((c) => norme(c) === norme(classe)));
     boite.textContent = "";
     if (!classe || !liste.length) return;
     boite.append(Object.assign(document.createElement("h3"), { textContent: "🎓 Formations" }));
