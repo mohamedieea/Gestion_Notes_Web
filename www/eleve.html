@@ -422,6 +422,7 @@
           if (!Array.isArray(essais) || !essais.length) return;
 
           const col = q.colonne || "activite";
+          if (col === "activite") return; // les points d’Activité sont validés par le professeur
           if (!byCol[col]) byCol[col] = { sum: 0, count: 0 };
           essais.forEach((v) => {
             const num = parseFloat(v);
@@ -787,7 +788,7 @@
       const { error } = await window.supabaseClient.rpc("ajouter_essai_quiz", {
         p_matricule: eleve.matricule, p_quiz: quizKey, p_note: noteObtenue,
         p_sem: sem, p_col: col,
-        p_moyenne: (eleve.notes[sem] && eleve.notes[sem][col]) ?? noteObtenue
+        p_moyenne: (eleve.notes[sem] && eleve.notes[sem][col]) ?? (col === "activite" ? 12 : noteObtenue)
       });
       if (error) alert("Note non enregistrée : " + error.message);
     }
@@ -808,5 +809,6 @@
   </script>
 <script src="js/eleve-secure.js"></script>
 <script src="js/observation.js"></script>
+<script src="js/quiz-points.js"></script>
 </body>
 </html>
