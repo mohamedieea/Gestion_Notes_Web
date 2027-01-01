@@ -189,7 +189,7 @@
     }
 
     function normaliserLienQuiz(lien, fallbackKey) {
-      const url = (lien || "").trim();
+      const url = (lien || "").trim().replace(/^(\.?\/)?(www\/)+/i, '');
       if (url && url !== "index.html" && url !== "index_2.html") return url;
       return inferQuizMeta(fallbackKey, "").link;
     }

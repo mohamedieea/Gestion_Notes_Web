@@ -27,7 +27,7 @@
   ];
   function inscrire(id, p) {
     if (!p?.perso || !p.lien) return;
-    const q = { id, name: p.nom || p.titre || id, url: p.lien, module: p.module || MODULES[1], perso: true };
+    const q = { id, name: p.nom || p.titre || id, url: p.lien.replace(/^(\.?\/)?(www\/)+/i, ''), module: p.module || MODULES[1], perso: true };
     if (!quizMap[id]) quizzes.push(q);
     quizMap[id] = Object.assign(quizMap[id] || q, q);
   }
@@ -77,9 +77,9 @@
 
     el('qm-ajouter').onclick = async () => {
       const nom = el('qm-nom').value.trim();
-      const lien = el('qm-chemin').value.trim().replace(/^\/+/, '');
-      if (!nom || !/^www\/[^:?#]+\.html$/i.test(lien) || lien.includes('..')) {
-        return alert('Saisissez un nom et un chemin du type www/dossier/quiz.html');
+      const lien = el('qm-chemin').value.trim().replace(/^\/+/, '').replace(/^(\.?\/)?(www\/)+/i, '');
+      if (!nom || !/^[^:?#]+\.html$/i.test(lien) || lien.includes('..')) {
+        return alert('Saisissez un nom et un chemin du type dossier/quiz.html');
       }
       try {
         if (!(await fetch(lien, { method: 'HEAD' })).ok) throw new Error();
@@ -150,7 +150,7 @@
 
   function normalizeQuizUrl(id, rawUrl) {
     const def = quizMap[id]?.url || 'systeme/index.html';
-    const val = String(rawUrl || '').trim();
+    const val = String(rawUrl || '').trim().replace(/^(\.?\/)?(www\/)+/i, '');
     if (!val) return def;
     if (id !== 'systeme' && (/\/index\.html$/i.test(val) || val.includes('systeme/index.html'))) {
       return def;
