@@ -19,6 +19,98 @@
   ];
 
   const quizMap = Object.fromEntries(quizzes.map(q => [q.id, q]));
+
+  // quiz ajoutés par le professeur, classés par module
+  const MODULES = [
+    'Module 1 : Généralités sur les systèmes informatiques', 'Module 2 : Les logiciels',
+    'Module 3 : Algorithmique et programmation', 'Module 4 : Réseaux et Internet'
+  ];
+  function inscrire(id, p) {
+    if (!p?.perso || !p.lien) return;
+    const q = { id, name: p.nom || p.titre || id, url: p.lien, module: p.module || MODULES[1], perso: true };
+    if (!quizMap[id]) quizzes.push(q);
+    quizMap[id] = Object.assign(quizMap[id] || q, q);
+  }
+  const inscrireTous = config => Object.entries(config || {}).forEach(([id, p]) => inscrire(id, p));
+
+  function ajouterBouton(q) {
+    const list = el('qm-list');
+    const module = q.module || MODULES[1];
+    const nom = q.perso ? 'Autres' : q.id.startsWith('word') ? 'Word' : q.id.startsWith('excel') ? 'Excel' : 'Système';
+    let bloc = list.querySelector('[data-module="' + MODULES.indexOf(module) + '"]');
+    if (!bloc) return;
+    let groupe = bloc.querySelector('[data-groupe="' + nom + '"]');
+    if (!groupe) {
+      bloc.insertAdjacentHTML('beforeend', '<div class="qm-groupe" data-groupe="' + nom + '"><strong>' + nom + '</strong></div>');
+      groupe = bloc.lastElementChild;
+    }
+    if (list.querySelector('[data-qid="' + q.id + '"]')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.qid = q.id;
+    b.textContent = !q.perso && nom !== 'Système' ? 'Quiz ' + q.id.split('-')[1] : q.name;
+    b.title = q.name;
+    b.addEventListener('click', () => select(q.id));
+    groupe.appendChild(b);
+  }
+
+  function dessinerListe() {
+    const list = el('qm-list');
+    list.replaceChildren();
+    MODULES.forEach((m, i) => list.insertAdjacentHTML('beforeend',
+      '<div data-module="' + i + '" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px;margin:8px 0"><h4 style="margin:0 0 6px">' + m + '</h4></div>'));
+    quizzes.forEach(ajouterBouton);
+    list.querySelector('[data-qid="' + current + '"]')?.classList.add('qm-selected');
+  }
+
+  function zoneAjout() {
+    const zone = document.createElement('fieldset');
+    zone.style.cssText = 'margin:10px 0;padding:10px;border:2px dashed #94a3b8;border-radius:10px';
+    zone.innerHTML = '<legend>➕ Ajouter un quiz du dossier www</legend>' +
+      '<input id="qm-nom" placeholder="Nom du quiz"> ' +
+      '<select id="qm-module">' + MODULES.map(m => '<option>' + m + '</option>').join('') + '</select> ' +
+      '<input id="qm-chemin" list="qm-chemins" placeholder="www/dossier/quiz.html" style="min-width:230px">' +
+      '<datalist id="qm-chemins"><option value="www/jeux.html"><option value="www/systeme/data/domadd.html"></datalist> ' +
+      '<button type="button" id="qm-ajouter" class="btn-outline">Ajouter</button> ' +
+      '<button type="button" id="qm-retirer" class="btn-outline">Retirer le quiz ajouté sélectionné</button>';
+    el('qm-list').before(zone);
+
+    el('qm-ajouter').onclick = async () => {
+      const nom = el('qm-nom').value.trim();
+      const lien = el('qm-chemin').value.trim().replace(/^\/+/, '');
+      if (!nom || !/^www\/[^:?#]+\.html$/i.test(lien) || lien.includes('..')) {
+        return alert('Saisissez un nom et un chemin du type www/dossier/quiz.html');
+      }
+      try {
+        if (!(await fetch(lien, { method: 'HEAD' })).ok) throw new Error();
+      } catch {
+        return alert('Fichier introuvable sur le site : ' + lien);
+      }
+      const id = 'perso-' + Date.now();
+      const p = { perso: true, nom, titre: nom, module: el('qm-module').value, lien };
+      inscrire(id, p);
+      state[id] = mergeProfile(quizMap[id], p);
+      ajouterBouton(quizMap[id]);
+      select(id);
+      el('qm-nom').value = el('qm-chemin').value = '';
+      alert('Quiz ajouté. Activez-le puis cliquez sur « Enregistrer les quiz ».');
+    };
+
+    el('qm-retirer').onclick = () => {
+      const q = quizMap[current];
+      if (!q.perso) return alert('Sélectionnez d’abord un quiz que vous avez ajouté.');
+      if (!confirm('Retirer « ' + q.name + ' » de la liste ?')) return;
+      delete state[q.id];
+      delete quizMap[q.id];
+      quizzes.splice(quizzes.indexOf(q), 1);
+      current = 'systeme';
+      fill(state[current]);
+      persistLocal();
+      dessinerListe();
+      updateStatus();
+      alert('Cliquez sur « Enregistrer les quiz » pour confirmer le retrait.');
+    };
+  }
   const fields = [
     'qa-active', 'qa-titre', 'qa-semestre', 'qa-colonne',
     'qa-date-debut', 'qa-date-fin', 'qa-max-essais', 'qa-lien-quiz'
@@ -155,7 +247,7 @@
   }
 
   function saveDraft() {
-    state[current] = snapshot();
+    state[current] = { ...state[current], ...snapshot() };
     persistLocal();
   }
 
@@ -201,7 +293,7 @@
   async function sync() {
     const btn = el('qm-save');
     try {
-      state[current] = validate();
+      state[current] = { ...state[current], ...validate() };
       state = Object.fromEntries(quizzes.map(q => [q.id, mergeProfile(q, state[q.id])]));
       persistLocal();
 
@@ -213,7 +305,7 @@
       await window.SupabaseDB.setParametre(
         CLOUD_KEY,
         state,
-        'Configurations indépendantes des 13 quiz'
+        'Configurations indépendantes des quiz'
       );
 
       if (window.SupabaseDB?.fetchParametres) {
@@ -232,7 +324,7 @@
         }
       }
 
-      alert('13 configurations enregistrées sur Supabase.');
+      alert(quizzes.length + ' configurations enregistrées sur Supabase.');
     } catch (err) {
       alert('Synchronisation non confirmée : ' + (err?.message || err));
     } finally {
@@ -247,6 +339,8 @@
       const params = await window.SupabaseDB.fetchParametres();
       const remote = parseDeepObject(params?.[CLOUD_KEY]);
       if (remote) {
+        inscrireTous(remote);
+        dessinerListe();
         for (const q of quizzes) {
           if (remote[q.id]) state[q.id] = mergeProfile(q, remote[q.id]);
         }
@@ -269,29 +363,13 @@
     box.innerHTML =
       '<h3>📚 Choisissez un quiz</h3><p class="qm-note">Point vert : quiz activé. Modifiez ses réglages, puis enregistrez.</p><div id="qm-list"></div><p id="qm-status"></p>' +
       '<div class="qm-actions">' +
-      '<button type="button" id="qm-save" class="btn-primary">🔒 💾 Enregistrer les 13 quiz (Supabase)</button>' +
+      '<button type="button" id="qm-save" class="btn-primary">🔒 💾 Enregistrer les quiz (Supabase)</button>' +
       '<button type="button" id="qm-preview" class="btn-outline">👁️ Ouvrir le quiz sélectionné</button>' +
       '</div>';
     card.insertBefore(box, form);
     card.appendChild(box.querySelector('.qm-actions'));
 
-    const list = el('qm-list');
-    for (const q of quizzes) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.qid = q.id;
-      b.textContent = q.name;
-      b.addEventListener('click', () => select(q.id));
-      const nom = q.id.startsWith('word') ? 'Word' : q.id.startsWith('excel') ? 'Excel' : 'Système';
-      let groupe = list.querySelector('[data-groupe="' + nom + '"]');
-      if (!groupe) {
-        list.insertAdjacentHTML('beforeend', '<div class="qm-groupe" data-groupe="' + nom + '"><strong>' + nom + '</strong></div>');
-        groupe = list.lastElementChild;
-      }
-      if (nom !== 'Système') b.textContent = 'Quiz ' + q.id.split('-')[1];
-      b.title = q.name;
-      groupe.appendChild(b);
-    }
+    zoneAjout();
 
     const old = form.querySelector('button[type="submit"]');
     if (old) { old.style.display = 'none'; old.disabled = true; }
@@ -319,13 +397,14 @@
 
     const local = readLocal();
     if (local) {
+      inscrireTous(local);
       for (const q of quizzes) {
         if (local[q.id]) state[q.id] = mergeProfile(q, local[q.id]);
       }
     }
 
     fill(state[current]);
-    list.querySelector('[data-qid="systeme"]')?.classList.add('qm-selected');
+    dessinerListe();
     updateStatus();
     cloudLoad();
   }
