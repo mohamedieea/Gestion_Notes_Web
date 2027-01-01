@@ -7,9 +7,58 @@
   const num = (v) => (v === "" || v == null || isNaN(parseFloat(v)) ? null : parseFloat(v));
   const note = (s, sem, c) => num(c === "cc3" ? (s.notes?.[sem]?.cc3 || s.notes?.[sem]?.tp) : s.notes?.[sem]?.[c]);
   const donnes = (s, sem, c) => (s.distributions || []).filter((d) => d.sem === sem && (!c || d.ctrl === c)).reduce((t, d) => t + d.pts, 0);
-  // points retirés : ceux choisis à chaque étoile (4 si non précisé)
-  const retires = (s) => Array.from({ length: Number(s.etoiles) || 0 }, (_, i) => s.perturbations?.[i]?.points ?? RETRAIT).reduce((a, b) => a + b, 0);
-  const disponible = (s, sem) => Math.max(0, (num(s.notes?.[sem]?.cahier) || 0) - retires(s) - donnes(s, sem));
+  // points retirés : ceux choisis à chaque étoile (4 si non précisé), par semestre
+  const retires = (s, sem) => Array.from({ length: Number(s.etoiles) || 0 }, (_, i) => s.perturbations?.[i] || {})
+    .filter((p) => (p.sem || "S1") === sem).reduce((t, p) => t + (p.points ?? RETRAIT), 0);
+  const preleves = (s, sem) => (s.perturbations || []).filter((p) => (p.sem || "S1") === sem)
+    .flatMap((p) => p.prel || []).concat((s.prelevements || []).filter((x) => x.sem === sem))
+    .reduce((t, x) => t + x.pts, 0);
+  const solde = (s, sem) => (num(s.notes?.[sem]?.cahier) || 0) - retires(s, sem) + preleves(s, sem) - donnes(s, sem);
+  const disponible = (s, sem) => Math.max(0, solde(s, sem));
+  // bonus insuffisant : on retire le manque sur Contrôle 3, Contrôle 4 ou Activité seulement
+  const RETRAIT_SUR = { activite: "Activité", cc3: "Contrôle 3", cc4: "Contrôle 4" };
+  function prelever(s, sem, premier, manque) {
+    const prel = [];
+    [premier, ...Object.keys(RETRAIT_SUR).filter((c) => c !== premier)].forEach((c) => {
+      const v = note(s, sem, c), pts = v === null ? 0 : Math.min(v, manque);
+      if (pts <= 0) return;
+      ecrire(s, sem, c, v - pts); prel.push({ ctrl: c, pts }); manque -= pts;
+    });
+    return prel;
+  }
+  // après les bonus : retire les soldes négatifs
+  function appliquerRetraits(cibles, sem, premier, lot) {
+    let n = 0;
+    cibles.forEach((s) => {
+      if (solde(s, sem) >= 0) return;
+      const pris = prelever(s, sem, premier, -solde(s, sem));
+      (s.prelevements = s.prelevements || []).push(...pris.map((x) => ({ ...x, sem, lot })));
+      if (pris.length) n++;
+    });
+    return n;
+  }
+  // remet sur la note un retrait enregistré (x.pts peut être rendu en partie)
+  function remettre(s, x, pts) {
+    const v = note(s, x.sem, x.ctrl);
+    if (v !== null) ecrire(s, x.sem, x.ctrl, Math.min(20, v + pts));
+    x.pts -= pts;
+    if (x.pts <= 0) s.prelevements.splice(s.prelevements.indexOf(x), 1);
+  }
+  function annulerRetraits(cibles, sem) {
+    const dernier = Math.max(0, ...cibles.flatMap((s) => (s.prelevements || []).filter((x) => x.sem === sem).map((x) => x.lot)));
+    cibles.forEach((s) => (s.prelevements || []).filter((x) => x.sem === sem && x.lot === dernier).forEach((x) => remettre(s, x, x.pts)));
+    return dernier > 0;
+  }
+  // étoile retirée : rend ce qui n'est plus dû
+  function restituer(s, sem) {
+    [...(s.prelevements || [])].filter((x) => x.sem === sem).reverse().forEach((x) => {
+      if (solde(s, sem) > 0) remettre(s, x, Math.min(x.pts, solde(s, sem)));
+    });
+  }
+  const rendre = (s, p) => (p?.prel || []).forEach((x) => {
+    const v = note(s, p.sem, x.ctrl);
+    if (v !== null) ecrire(s, p.sem, x.ctrl, Math.min(20, v + x.pts));
+  });
   // 3e meilleure note de la classe, calculée sans les bonus déjà distribués
   const seuil = (classe, sem, c) => {
     const v = classe.map((s) => [note(s, sem, c), donnes(s, sem, c)]).filter((x) => x[0] !== null).map((x) => x[0] - x[1]).sort((x, y) => y - x);
@@ -84,7 +133,7 @@
 
     const listeControles = () => {
       const c = el("select");
-      Object.entries(CTRL).forEach(([k, v]) => c.append(el("option", { value: k, textContent: v })));
+      Object.entries(CTRL).filter(([k]) => k === "cc3" || k === "cc4").forEach(([k, v]) => c.append(el("option", { value: k, textContent: v })));
       return c;
     };
 
@@ -131,6 +180,19 @@
       };
       [["Activité : base 12", "base"], ["⚖️ Équilibrer l’Activité", "equilibrer"], ["↩ Annuler l’équilibrage", "annuler"]]
         .forEach(([t, a]) => barre.append(el("button", { type: "button", textContent: t, onclick: () => activite(a) })));
+      const premier = el("select");
+      Object.entries(RETRAIT_SUR).forEach(([k, v]) => premier.append(el("option", { value: k, textContent: "Retirer d’abord sur " + v })));
+      const retraits = (defaire) => {
+        const classe = app.store.getClassStudents(document.getElementById("pp-cls").value), k = sem.value;
+        if (!autoriser()) return;
+        if (!window.confirm(`${defaire ? "Annuler les derniers retraits" : "Appliquer les retraits (les bonus sont-ils déjà distribués ?)"} — ${k}`)) return;
+        const r = defaire ? annulerRetraits(classe, k) : appliquerRetraits(classe, k, premier.value, Date.now());
+        if (r) app.store.save();
+        app.showToast(!r ? "Aucune note à modifier." : defaire ? "Retraits annulés." : `${r} élève(s) : retrait appliqué.`);
+        fermer();
+      };
+      barre.append(premier, el("button", { type: "button", textContent: "➖ Appliquer les retraits", onclick: () => retraits(false) }),
+        el("button", { type: "button", textContent: "↩ Annuler les retraits", onclick: () => retraits(true) }));
       barre.append(sem, ctrl, el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
         el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }));
     }
@@ -146,7 +208,7 @@
       const motif = el("select");
       ["Bavardage", "Téléphone", "Déplacement sans autorisation", "Manque de respect", "Usage interdit du poste", "Autre"].forEach((m) => motif.append(el("option", { textContent: m, value: m })));
       const historique = el("ul", { style: "text-align:left;max-height:110px;overflow:auto;margin:6px 0" });
-      (s.perturbations || []).forEach((p) => historique.append(el("li", { textContent: `${p.date} : ${p.motif} (−${p.points ?? RETRAIT})` })));
+      (s.perturbations || []).forEach((p) => historique.append(el("li", { textContent: `${p.date} : ${p.motif} (−${p.points ?? RETRAIT}${(p.prel || []).map((x) => `, ${x.pts} pris sur ${RETRAIT_SUR[x.ctrl]}`).join("")})` })));
       const points = el("input", { type: "number", min: RETRAIT, max: 20, step: 0.25, value: RETRAIT, readOnly: n === 0, style: "width:80px" });
       const changer = (pas) => {
         if (!permis(mdp)) return;
@@ -156,8 +218,14 @@
         if (pas > 0 && (retrait === null || retrait < RETRAIT || retrait > 20)) return app.showToast(`Points à retirer : de ${RETRAIT} à 20.`);
         s.etoiles = nouveau;
         s.perturbations = s.perturbations || [];
-        if (pas > 0) s.perturbations.push({ date: new Date().toLocaleDateString("fr-FR"), motif: motif.value, points: retrait });
-        else s.perturbations.pop(); // retire la dernière étoile et son motif
+        if (pas > 0) {
+          (s.notes = s.notes || {})[sem] = s.notes[sem] || {};
+          s.perturbations[n] = { date: new Date().toLocaleDateString("fr-FR"), motif: motif.value, points: retrait, sem };
+        } else {
+          rendre(s, s.perturbations[n - 1]); // rend les points pris sur les notes
+          s.perturbations.length = n - 1;
+          restituer(s, sem);
+        }
         app.store.save(); ouvrir(mat); badges();
       };
       const ajout = el("input", { type: "number", min: 0, max: 20, step: 0.25, placeholder: "+ points", style: "width:90px" });
@@ -171,27 +239,19 @@
       const choixSem = el("select");
       ["S1", "S2"].forEach((x) => choixSem.append(el("option", { value: x, textContent: x })));
       choixSem.value = sem; choixSem.onchange = () => { semestre = choixSem.value; ouvrir(mat); };
-      const ctrl = listeControles();
-      const appliquer = (defaire) => {
-        if (!permis(mdp)) return;
-        const ok = defaire ? annuler([s], sem, ctrl.value) : distribuer(classe, [s], sem, ctrl.value, Date.now());
-        app.showToast(ok ? (defaire ? "Distribution annulée." : "Bonus distribué.") : "Rien à modifier (pas de bonus disponible, note vide ou plafond atteint).");
-        if (ok) { app.store.save(); ouvrir(mat); }
-      };
       boite.append(
         el("b", { textContent: s.nom }),
         el("div", { textContent: "★".repeat(n) + "☆".repeat(MAX - n), style: "font-size:1.8rem;color:#d97706" }),
-        el("div", { textContent: `${n} étoile(s) — retirés : ${retires(s)} — bonus cumulé : ${num(actuel) || 0} — disponible : ${disponible(s, sem)}` }),
+        el("div", { textContent: `${n} étoile(s) — retirés (${sem}) : ${retires(s, sem)} — bonus cumulé : ${num(actuel) || 0} — disponible : ${solde(s, sem)}` }),
         el("div", {}), 
         el("div", { textContent: "Motif : " }), motif, el("br"),
         el("div", { textContent: n === 0 ? "Points retirés par la 1re étoile :" : "Points retirés par cette étoile :" }), points, el("br"),
+        el("div", { textContent: solde(s, sem) < 0 ? `À retirer après les bonus : ${solde(s, sem)}` : "", style: "color:#b91c1c;font-weight:700" }),
         el("button", { type: "button", textContent: "− étoile", onclick: () => changer(-1) }), " ",
         el("button", { type: "button", textContent: "+ étoile", onclick: () => changer(1) }), " ", mdp,
         historique,
         el("div", { textContent: "Semestre : " }), choixSem, " ", ajout, " ",
-        el("button", { type: "button", textContent: "Cumuler le bonus", onclick: cumuler }), el("br"), ctrl, " ",
-        el("button", { type: "button", textContent: "Distribuer", onclick: () => appliquer(false) }), " ",
-        el("button", { type: "button", textContent: "Annuler la distribution", onclick: () => appliquer(true) }), el("br"),
+        el("button", { type: "button", textContent: "Cumuler le bonus", onclick: cumuler }), el("br"),
         el("button", { type: "button", textContent: "Fermer", onclick: fermer })
       );
       document.body.append(boite);
