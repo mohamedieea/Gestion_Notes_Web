@@ -37,13 +37,12 @@
     if (!liste().length) ul.textContent = "Aucune formation pour le moment.";
   }
   window.addEventListener("load", () => {
-    $("fo-fichier").onchange = (e) => { if (e.target.files[0]) $("fo-chemin").value = e.target.files[0].name; };
     // choix du dossier : le navigateur donne alors le chemin « dossier/fichier »
     const dossier = document.createElement("input"), etiquette = document.createElement("label"), ligne = document.createElement("p");
     dossier.type = "file"; dossier.webkitdirectory = true;
-    etiquette.append("ou choisir le dossier de la formation : ", dossier);
+    etiquette.append("Choisir le dossier de la formation : ", dossier);
     ligne.append(etiquette);
-    $("fo-fichier").closest("p").after(ligne);
+    $("fo-fichier").closest("p").replaceWith(ligne); // ancien choix de fichier supprimé
     dossier.onchange = () => {
       const chemins = [...dossier.files].map((f) => f.webkitRelativePath).sort((a, b) => a.split("/").length - b.split("/").length);
       const page = chemins.find((c) => /(^|\/)index\.html?$/i.test(c)) || chemins.find((c) => /\.(html?|pdf)$/i.test(c));
@@ -56,7 +55,7 @@
       if (!titre || !chemin) return window.app.showToast("Saisissez un titre et un emplacement dans www/formation/.");
       const classes = $("fo-classes").value.split(",").map((c) => c.trim()).filter(Boolean);
       liste().push({ titre, chemin, classes }); window.app.store.save();
-      $("fo-classes").value = $("fo-titre").value = $("fo-chemin").value = $("fo-fichier").value = dossier.value = "";
+      $("fo-classes").value = $("fo-titre").value = $("fo-chemin").value = dossier.value = "";
       dessiner();
     };
     $("fo-exporter").onclick = () => {
