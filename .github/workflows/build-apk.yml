@@ -15,6 +15,12 @@ jobs:
       - run: npm install
       - name: Nettoyer les fichiers inutiles
         run: rm -rf www/systeme.zip www/INJECT.py "www/injecter possibilite quiz not changer aux eleves"
+      - name: Inclure les bibliothèques (Excel et ZIP hors ligne)
+        run: |
+          mkdir -p www/js/vendor
+          curl -fsSL https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js -o www/js/vendor/xlsx.bundle.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js -o www/js/vendor/jszip.min.js
+          sed -i 's#https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/#js/vendor/#g; s#https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/#js/vendor/#g' www/*.html
       - run: npx cap add android
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug

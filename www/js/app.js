@@ -445,7 +445,7 @@ class AppController {
       const count = this.classesService.regrouperPostes(cls, grp);
       this.setTpDirty(true);
       this.renderTpRoomGrid();
-      this.showToast(`${count} élève(s) regroupé(s). Cliquez sur « Enregistrer / Actualiser » (2412) pour valider.`);
+      this.showToast(`${count} élève(s) regroupé(s). Cliquez sur « Enregistrer / Actualiser » pour valider.`);
     });
 
     document.getElementById("btn-tp-note-ok").addEventListener("click", () => {
@@ -1235,14 +1235,14 @@ class AppController {
         s2.seat = tmpSeat;
         this.setTpDirty(true);
         this.renderTpRoomGrid();
-        this.showToast(`Permuté : ${s1.nom} ↔ ${s2.nom}. Cliquez sur « Enregistrer / Actualiser » (2412) pour fixer.`);
+        this.showToast(`Permuté : ${s1.nom} ↔ ${s2.nom}. Cliquez sur « Enregistrer / Actualiser » pour fixer.`);
       }
     } else if (!targetMat && targetPoste) {
       s1.poste = targetPoste;
       s1.seat = targetSeat;
       this.setTpDirty(true);
       this.renderTpRoomGrid();
-      this.showToast(`${s1.nom} déplacé vers ${targetPoste}. Cliquez sur « Enregistrer / Actualiser » (2412) pour fixer.`);
+      this.showToast(`${s1.nom} déplacé vers ${targetPoste}. Cliquez sur « Enregistrer / Actualiser » pour fixer.`);
     }
   }
 
@@ -1266,14 +1266,14 @@ class AppController {
         s2.seat = tmpSeat;
         this.setTpDirty(true);
         this.renderTpRoomGrid();
-        this.showToast(`Permuté : ${s1.nom} ↔ ${s2.nom}. Cliquez sur « Enregistrer / Actualiser » (2412) pour fixer.`);
+        this.showToast(`Permuté : ${s1.nom} ↔ ${s2.nom}. Cliquez sur « Enregistrer / Actualiser » pour fixer.`);
       }
     } else if (!targetMat && targetPoste) {
       s1.poste = targetPoste;
       s1.seat = targetSeat;
       this.setTpDirty(true);
       this.renderTpRoomGrid();
-      this.showToast(`${s1.nom} déplacé vers ${targetPoste}. Cliquez sur « Enregistrer / Actualiser » (2412) pour fixer.`);
+      this.showToast(`${s1.nom} déplacé vers ${targetPoste}. Cliquez sur « Enregistrer / Actualiser » pour fixer.`);
     }
   }
 
@@ -1377,7 +1377,7 @@ class AppController {
               s2.poste = tmpPoste;
               s2.seat = tmpSeat;
               this.setTpDirty(true);
-              this.showToast(`Permuté : ${s1.nom} ↔ ${s2.nom}. Cliquez sur « Enregistrer / Actualiser » (2412) pour fixer.`);
+              this.showToast(`Permuté : ${s1.nom} ↔ ${s2.nom}. Cliquez sur « Enregistrer / Actualiser » pour fixer.`);
             }
             this.swapModeActive = false;
             this.swapFirstStudent = null;

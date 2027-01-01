@@ -41,9 +41,15 @@
     $("fo-ajouter").onclick = () => {
       const titre = $("fo-titre").value.trim(), chemin = nettoyer($("fo-chemin").value);
       if (!titre || !chemin) return window.app.showToast("Saisissez un titre et un emplacement dans www/formation/.");
-      liste().push({ titre, chemin }); window.app.store.save();
-      $("fo-titre").value = $("fo-chemin").value = $("fo-fichier").value = "";
+      const classes = $("fo-classes").value.split(",").map((c) => c.trim()).filter(Boolean);
+      liste().push({ titre, chemin, classes }); window.app.store.save();
+      $("fo-classes").value = $("fo-titre").value = $("fo-chemin").value = $("fo-fichier").value = "";
       dessiner();
+    };
+    $("fo-exporter").onclick = () => {
+      const url = URL.createObjectURL(new Blob(["window.FORMATIONS = " + JSON.stringify(liste(), null, 2) + ";\n"], { type: "text/javascript" }));
+      Object.assign(document.createElement("a"), { href: url, download: "liste.js" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     document.querySelector('.nav-btn[data-tab="formations"]').addEventListener("click", dessiner);
     dessiner();

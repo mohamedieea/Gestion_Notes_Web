@@ -112,6 +112,36 @@
     });
     return classe.length;
   }
+  // fenêtre tableau ; « valider » ajoute un bouton de confirmation
+  function tableau(titre, entetes, lignes, valider) {
+    const fond = el("div", { style: "position:fixed;inset:0;background:#0008;z-index:9999;display:flex;align-items:center;justify-content:center" });
+    const boite = el("div", { style: "background:#fff;color:#111;padding:16px;border-radius:8px;max-width:95vw;max-height:90vh;overflow:auto" });
+    const tab = el("table", { style: "border-collapse:collapse" });
+    [entetes, ...lignes].forEach((l, i) => {
+      const tr = el("tr");
+      l.forEach((v) => tr.append(el(i ? "td" : "th", { textContent: v, style: "border:1px solid #ccc;padding:4px 8px" })));
+      tab.append(tr);
+    });
+    boite.append(el("h3", { textContent: titre }), lignes.length ? tab : el("p", { textContent: "Aucune modification." }));
+    if (valider && lignes.length) boite.append(el("button", { type: "button", textContent: "✅ Valider", onclick: () => { fond.remove(); valider(); } }));
+    boite.append(el("button", { type: "button", textContent: "Fermer", onclick: () => fond.remove() }));
+    fond.append(boite); document.body.append(fond);
+  }
+  const NOMS = { activite: "Activité", cc1: "CC1", cc2: "CC2", cc3: "CC3", cc4: "CC4" };
+  function apercu(classe, sem, valider) {
+    const copie = JSON.parse(JSON.stringify(classe));
+    distribuer(copie, sem, 0);
+    const lignes = copie.map((s, i) => [s.nom, Object.keys(NOMS).filter((c) => note(s, sem, c) !== note(classe[i], sem, c))
+      .map((c) => `${NOMS[c]} : ${note(classe[i], sem, c)} → ${note(s, sem, c)}`).join(" ; ")]).filter((l) => l[1]);
+    tableau(`Aperçu de la distribution (${sem})`, ["Élève", "Changements"], lignes, valider);
+  }
+  function historique(classe, sem) {
+    const lignes = classe.flatMap((s) => [["+", s.distributions], ["−", s.prelevements]].flatMap(([signe, liste]) =>
+      (liste || []).filter((d) => d.sem === sem && d.pts > 0).map((d) => [d.lot, s.nom, NOMS[d.ctrl] || d.ctrl, signe + d.pts])));
+    lignes.sort((a, b) => b[0] - a[0]);
+    tableau(`Historique des bonus (${sem})`, ["Date", "Élève", "Note", "Points"],
+      lignes.map(([lot, ...reste]) => [lot ? new Date(lot).toLocaleString("fr-FR") : "—", ...reste]));
+  }
   const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
   let autorise = false, depart = null, boite = null, semestre = "S1";
 
@@ -165,7 +195,11 @@
         el("button", { type: "button", textContent: "Fermer", onclick: () => montrer(false) }));
       const lancer = (defaire) => {
         const k = sem.value;
-        if (!autoriser() || !window.confirm(`${defaire ? "Annuler la dernière distribution" : "Distribuer les bonus"} (${k}) ?`)) return;
+        if (!autoriser()) return;
+        if (!defaire) return apercu(classeActive(), k, () => executer(false, k));
+        if (window.confirm(`Annuler la dernière distribution (${k}) ?`)) executer(true, k);
+      };
+      const executer = (defaire, k) => {
         const r = defaire ? annuler(classeActive(), k) : distribuer(classeActive(), k, Date.now());
         if (r) app.store.save();
         app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} élève(s) : notes mises à jour.`);
@@ -184,6 +218,7 @@
         el("button", { type: "button", textContent: "0️⃣ Activité à zéro", onclick: remiseZero }),
         el("button", { type: "button", textContent: "🎁 Distribuer les bonus", onclick: () => lancer(false) }),
         el("button", { type: "button", textContent: "↩ Annuler la distribution", onclick: () => lancer(true) }),
+        el("button", { type: "button", textContent: "📜 Historique", onclick: () => historique(classeActive(), sem.value) }),
         zone);
     }
 
