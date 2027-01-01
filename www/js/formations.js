@@ -27,7 +27,7 @@
       const li = document.createElement("li"), nom = document.createElement("span");
       li.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0";
       nom.textContent = `${f.titre} — formation/${f.chemin}`;
-      nom.style.flex = "1";
+      nom.style.minWidth = "280px";
       li.append(nom, bouton("▶ Afficher", () => afficher(f)), bouton("🗑 Retirer", () => {
         if (!window.confirm(`Retirer « ${f.titre} » de la liste ? Le fichier reste dans le dossier.`)) return;
         liste().splice(i, 1); window.app.store.save(); $("fo-vue").hidden = true; $("fo-cadre").src = "about:blank"; dessiner();
