@@ -1,5 +1,5 @@
 /* Verrouillage d'un semestre : ses notes ne peuvent plus être modifiées */
-window.addEventListener("load", () => {
+window.addEventListener("load", () => setTimeout(() => {
   const app = window.app, barre = document.querySelector("#tab-planpostes .pp-bar") || document.querySelector(".pp-bar");
   if (!app || !barre) return;
   const cle = (s) => s.matricule || s.nom;
@@ -34,4 +34,4 @@ window.addEventListener("load", () => {
   };
   libelle();
   barre.append(sem, btn);
-});
+}, 500));

@@ -161,6 +161,16 @@
     tableau(`Aperçu avant validation (${sem}) : rien n’est encore modifié`,
       ["Élève", "Étoiles", "Solde", ...Object.values(NOMS), "Moyenne"], lignes, valider);
   }
+  const aide = () => tableau("Comment distribuer les bonus", ["Étapes"], [
+    "1. Choisissez la classe et le semestre (S1 ou S2).",
+    "2. Vérifiez les notes, les bonus et les étoiles.",
+    "3. Si besoin, cliquez sur « Activité : base 12 » avant la distribution.",
+    "4. Cliquez sur « Distribuer les bonus » : un aperçu s’affiche, rien n’est encore modifié.",
+    "5. Solde = bonus − points bloqués par les étoiles + retraits appliqués − points distribués.",
+    "6. Solde positif : l’Activité d’abord, puis les notes les plus basses, dans les limites de « ⚙️ Réglages ».",
+    "7. Solde négatif : Activité jusqu’à 10, puis Contrôles 3 et 4 jusqu’à 9.",
+    "8. Cliquez sur « Valider ». En cas d’erreur : « Annuler la distribution ».",
+  ].map((x) => [x]));
   function historique(classe, sem) {
     const lignes = classe.flatMap((s) => [["+", s.distributions], ["−", s.prelevements]].flatMap(([signe, liste]) =>
       (liste || []).filter((d) => d.sem === sem && d.pts > 0).map((d) => [d.lot, s.nom, NOMS[d.ctrl] || d.ctrl, signe + d.pts])));
