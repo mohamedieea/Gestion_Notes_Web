@@ -128,9 +128,23 @@
     if (!newMat || !newName || list.some((s, j) => j !== i && norm(s.matricule) === newMat)) {
       toast('Code Massar ou nom invalide ou dupliqué.'); return;
     }
-    // Décalage à partir de l'élève modifié : 6->8 implique 7->9, 8->10, etc.
-    // On ne change jamais le numéro des élèves précédents.
-    const proposed = list.map((s, j) => j < i ? numClasse(s, j) : j === i ? value : numClasse(s, j) + delta);
+    // N° App changé : on échange les deux élèves (N° App et N° Classe), sans toucher aux autres.
+    // Seul le N° Classe changé : décalage des suivants, comme avant.
+    const permute = newAppNum - 1 !== i;
+    let proposed;
+    if (permute) {
+      proposed = list.map((s, j) => numClasse(s, j));
+      if (value === oldNumber) {
+        [proposed[i], proposed[newAppNum - 1]] = [proposed[newAppNum - 1], proposed[i]];
+      } else {
+        // nouveau N° Classe saisi en même temps : échange avec l'élève qui le porte
+        const porteur = proposed.indexOf(value);
+        if (porteur >= 0) proposed[porteur] = oldNumber;
+        proposed[i] = value;
+      }
+    } else {
+      proposed = list.map((s, j) => j < i ? numClasse(s, j) : j === i ? value : numClasse(s, j) + delta);
+    }
     if (proposed.some(n => !Number.isInteger(n) || n < 1) || new Set(proposed).size !== proposed.length) {
       toast('Décalage impossible : des numéros en double ou invalides subsisteraient.'); return;
     }
@@ -146,7 +160,11 @@
     if (entered === null) return;
     const pin = String(app.appConfigService?.getConfig?.()?.password_tp || '2412').trim();
     if (entered.trim() !== pin) { toast('Mot de passe incorrect.'); return; }
-    if (!confirm('N° Classe ' + oldNumber + ' → ' + value + '.\nDécaler tous les numéros suivants de ' + (delta >= 0 ? '+' : '') + delta + ' et enregistrer sur Supabase ?')) return;
+    const autre = list[newAppNum - 1];
+    const question = permute
+      ? 'Permuter ' + stu.nom + ' (N° App ' + (i + 1) + ', N° Classe ' + oldNumber + ') avec ' + autre.nom + ' (N° App ' + newAppNum + ', N° Classe ' + numClasse(autre, newAppNum - 1) + ') ?\nLes autres numéros ne changent pas.'
+      : 'N° Classe ' + oldNumber + ' → ' + value + '.\nDécaler tous les numéros suivants de ' + (delta >= 0 ? '+' : '') + delta + ' et enregistrer sur Supabase ?';
+    if (!confirm(question)) return;
     const backup = structuredClone(store.state);
     saving = true;
     const button = e.target.querySelector('[type=submit]'); if (button) button.disabled = true;
@@ -171,7 +189,7 @@
       if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
       current = null;
       app.refreshAllViews(); window.renderControleTpTable?.();
-      toast('N° Classe décalés et enregistrés sur Supabase.');
+      toast(permute ? 'Permutation enregistrée sur Supabase.' : 'N° Classe enregistrés sur Supabase.');
     } catch (err) {
       store.state = backup;
       try { localStorage.setItem('gestion_notes_ibn_alyassamine_v8', JSON.stringify(backup)); } catch (_) {}
