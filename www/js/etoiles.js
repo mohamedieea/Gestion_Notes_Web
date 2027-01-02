@@ -13,7 +13,10 @@
   const preleves = (s, sem) => (s.perturbations || []).filter((p) => (p.sem || "S1") === sem)
     .flatMap((p) => p.prel || []).concat((s.prelevements || []).filter((x) => x.sem === sem))
     .reduce((t, x) => t + x.pts, 0);
-  const solde = (s, sem) => (num(s.notes?.[sem]?.cahier) || 0) - retires(s, sem) + preleves(s, sem) - donnes(s, sem);
+  const mouvements = (s, sem) => preleves(s, sem) - retires(s, sem) - donnes(s, sem);
+  // après la clôture de S1, le bonus repart de zéro
+  const solde = (s, sem) => (num(s.notes?.[sem]?.cahier) || 0) + mouvements(s, sem)
+    - ((s.clotures || []).filter((c) => c.sem === sem).pop()?.base || 0);
   const disponible = (s, sem) => Math.max(0, solde(s, sem));
   const RETRAIT_SUR = { activite: "Activité", cc3: "Contrôle 3", cc4: "Contrôle 4" };
   // remet sur la note un retrait enregistré (x.pts peut être rendu en partie)
@@ -89,12 +92,31 @@
     });
     return n > 0;
   }
-  const distribuer = (classe, sem, lot) => classe.filter((s) => solde(s, sem) < 0 ? retirer(s, sem, lot) : ajouter(s, sem, lot)).length;
+  const bonusDe = (s, sem) => num(s.notes?.[sem]?.cahier) || 0;
+  const ecrireBonus = (s, sem, v) => { (s.notes = s.notes || {})[sem] = s.notes[sem] || {}; s.notes[sem].cahier = String(Math.round(v * 100) / 100); };
+  // fin de distribution S1 : bonus à zéro, le surplus passe en S2 (un solde négatif reste dû)
+  function cloturer(s, lot) {
+    const reste = Math.round(solde(s, "S1") * 100) / 100, cahier = bonusDe(s, "S1");
+    if (reste < 0 || (!cahier && !reste)) return false;
+    (s.clotures = s.clotures || []).push({ sem: "S1", cahier, reste, base: mouvements(s, "S1"), lot });
+    ecrireBonus(s, "S1", 0);
+    if (reste) ecrireBonus(s, "S2", bonusDe(s, "S2") + reste);
+    return true;
+  }
+  const distribuer = (classe, sem, lot) => classe.filter((s) => {
+    const change = solde(s, sem) < 0 ? retirer(s, sem, lot) : ajouter(s, sem, lot);
+    return (sem === "S1" && cloturer(s, lot)) || change;
+  }).length;
   // défait la dernière distribution (ajouts et retraits)
   function annuler(classe, sem) {
-    const lots = classe.flatMap((s) => [...(s.distributions || []), ...(s.prelevements || [])].filter((d) => d.sem === sem).map((d) => d.lot));
+    const lots = classe.flatMap((s) => [...(s.distributions || []), ...(s.prelevements || []), ...(s.clotures || [])].filter((d) => d.sem === sem).map((d) => d.lot));
     const dernier = Math.max(0, ...lots);
     classe.forEach((s) => {
+      (s.clotures || []).filter((c) => c.sem === sem && c.lot === dernier).forEach((c) => {
+        ecrireBonus(s, sem, bonusDe(s, sem) + c.cahier);
+        if (c.reste) ecrireBonus(s, "S2", bonusDe(s, "S2") - c.reste);
+        s.clotures.splice(s.clotures.indexOf(c), 1);
+      });
       (s.distributions || []).filter((d) => d.sem === sem && d.lot === dernier).forEach((d) => {
         const v = note(s, sem, d.ctrl);
         if (v !== null) ecrire(s, sem, d.ctrl, v - d.pts);
@@ -160,9 +182,10 @@
     const moy = (x) => Object.keys(notesDe(x, sem)).length ? moyenne(notesDe(x, sem)).toFixed(2) : null;
     const lignes = classe.map((s, i) => [s.nom, (noir(s) ? "⚫" : "") + "⭐".repeat(Number(s.etoiles) || 0), Math.round(solde(s, sem) * 100) / 100,
       ...Object.keys(NOMS).map((c) => avantApres(note(s, sem, c), note(copie[i], sem, c))),
-      avantApres(moy(s), moy(copie[i]))]).sort((a, b) => b[1].length - a[1].length);
+      avantApres(moy(s), moy(copie[i])), avantApres(bonusDe(s, sem), bonusDe(copie[i], sem)),
+      ...(sem === "S1" ? [avantApres(bonusDe(s, "S2"), bonusDe(copie[i], "S2"))] : [])]).sort((a, b) => b[1].length - a[1].length);
     tableau(`Aperçu avant validation (${sem}) : rien n’est encore modifié`,
-      ["Élève", "Étoiles", "Solde", ...Object.values(NOMS), "Moyenne"], lignes, valider);
+      ["Élève", "Étoiles", "Solde", ...Object.values(NOMS), "Moyenne", `Bonus ${sem}`, ...(sem === "S1" ? ["Bonus S2"] : [])], lignes, valider);
   }
   const aide = () => tableau("Comment distribuer les bonus", ["Étapes"], [
     "1. Choisissez la classe et le semestre (S1 ou S2).",
@@ -173,6 +196,7 @@
     "6. Solde positif : l’Activité d’abord, puis les notes les plus basses, dans les limites de « ⚙️ Réglages ».",
     "7. Solde négatif : Activité jusqu’à 10, puis Contrôles 3 et 4 jusqu’à 9.",
     "8. Cliquez sur « Valider ». En cas d’erreur : « Annuler la distribution ».",
+    "9. Après la distribution de S1, le bonus revient à 0 et le surplus passe en S2.",
   ].map((x) => [x]));
   function historique(classe, sem) {
     const lignes = classe.flatMap((s) => [["+", s.distributions], ["−", s.prelevements]].flatMap(([signe, liste]) =>
@@ -241,6 +265,7 @@
         if (window.confirm(`Annuler la dernière distribution (${k}) ?`)) executer(true, k);
       };
       const executer = (defaire, k) => {
+        if (k === "S1" && window.semestreVerrouille?.("S2")) return app.showToast("🔒 Déverrouillez S2 : le surplus de bonus doit y être reporté.");
         const r = defaire ? annuler(classeActive(), k) : distribuer(classeActive(), k, Date.now());
         if (r) app.store.save();
         app.showToast(defaire ? (r ? "Distribution annulée." : "Rien à annuler.") : `${r} élève(s) : notes mises à jour.`);
