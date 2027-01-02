@@ -38,27 +38,32 @@
     if (!app) return;
     const sem = el("select", { style: "padding:9px;border-radius:8px" });
     ["S1", "S2"].forEach((x) => sem.append(el("option", { value: x, textContent: x })));
-    const bouton = el("button", { type: "button", textContent: "🎯 Valider les points des quiz", style: "background:#6d28d9;color:#fff;border:0;border-radius:24px;padding:12px 18px;cursor:pointer" });
-    bouton.onclick = async () => {
-      if (window.prompt("Mot de passe TP :") !== String(app.store.state.config?.password_tp || "2412")) return app.showToast("❌ Mot de passe TP incorrect.");
-      bouton.disabled = true;
+    // validation automatique à l'ouverture : seuls les points pas encore comptés sont ajoutés
+    const CLE = "gn_semestre_quiz";
+    sem.value = localStorage.getItem(CLE) || "S1";
+    sem.onchange = () => { localStorage.setItem(CLE, sem.value); app.showToast(`Quiz : ${sem.value} à la prochaine ouverture.`); };
+    const bouton = el("span", { textContent: "🎯 Quiz : validation automatique", style: "align-self:center;font-weight:600" });
+    async function auto(essais) {
+      const k = sem.value;
+      if (window.semestreVerrouille?.(k)) return (bouton.textContent = `🔒 Quiz : ${k} verrouillé`);
       try {
         if (!(await app.store.syncFromCloud())) throw new Error("base en ligne inaccessible");
         const eleves = Object.values(app.store.state.students || {}).flat();
-        // aperçu sur une copie avant de modifier les notes
-        const apercu = eleves.map((s) => valider(JSON.parse(JSON.stringify(s)), sem.value)).filter((r) => r.act || r.bonus);
-        if (!apercu.length) return app.showToast("Aucun nouveau point à valider.");
-        const total = (k) => apercu.reduce((t, r) => t + r[k], 0);
-        if (!window.confirm(`${sem.value} : ${apercu.length} élève(s), +${total("act")} en Activité et +${total("bonus")} en Bonus. Valider ?`)) return;
-        eleves.forEach((s) => valider(s, sem.value));
+        const ajouts = eleves.map((s) => valider(s, k)).filter((r) => r.act || r.bonus);
+        if (!ajouts.length) return;
         await app.store.saveAndSync();
         app.refreshAllViews();
-        app.showToast("Points des quiz enregistrés.");
-      } catch (e) { window.alert("Non enregistré : " + e.message); }
-      finally { bouton.disabled = false; }
-    };
-    const zone = el("div", { style: "position:fixed;right:14px;bottom:70px;z-index:998;display:flex;gap:6px" });
-    zone.append(sem, bouton); document.body.append(zone);
+        const total = (c) => ajouts.reduce((n, r) => n + r[c], 0);
+        app.showToast(`Quiz (${k}) : ${ajouts.length} élève(s), +${total("act")} en Activité, +${total("bonus")} en Bonus.`);
+      } catch (e) {
+        // connexion pas encore prête : nouvel essai
+        if (essais > 0) setTimeout(() => auto(essais - 1), 15000);
+        else app.showToast("Points des quiz non enregistrés : " + e.message);
+      }
+    }
+    setTimeout(() => auto(20), 4000);
+    const zone = el("div", { style: "display:flex;gap:6px" });
+    zone.append(sem, bouton); (document.getElementById("gn-actions") || (() => { const z = document.createElement("div"); z.id = "gn-actions"; z.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px"; (document.querySelector("main") || document.body).prepend(z); return z; })()).append(zone);
   }
 
   function eleve(barre) {

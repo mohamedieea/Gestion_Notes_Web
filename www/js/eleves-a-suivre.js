@@ -41,6 +41,6 @@
   }
 
   const b = el("button", { type: "button", textContent: "⚠️ Élèves à suivre", onclick: ouvrir });
-  b.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:999;background:#b45309;color:#fff;border:0;border-radius:24px;padding:12px 18px;cursor:pointer";
-  document.body.append(b);
+  b.style.cssText = "background:#b45309;color:#fff;border:0;border-radius:24px;padding:12px 18px;cursor:pointer";
+  (document.getElementById("gn-actions") || (() => { const z = document.createElement("div"); z.id = "gn-actions"; z.style.cssText = "display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px"; (document.querySelector("main") || document.body).prepend(z); return z; })()).append(b);
 })();
