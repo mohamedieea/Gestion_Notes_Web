@@ -40,7 +40,10 @@
   const PLANCHER = { activite: 10, cc3: 9, cc4: 9 };
   const quart = (v) => Math.floor(v * 4 + 1e-6) / 4;
   const REGLES = [["act", "Activité : limite", 16], ["ctrl", "Points max par contrôle", 3], ["gain", "Hausse max de la moyenne", 2],
-    ["plafond", "Moyenne max avec bonus", 14], ["seuil", "Élève en difficulté : moyenne à atteindre", 10], ["ctrlFaible", "En difficulté : max par contrôle", 6]];
+    ["plafond", "Moyenne max avec bonus", 14], ["seuil", "Élève en difficulté : moyenne à atteindre", 10], ["ctrlFaible", "En difficulté : max par contrôle", 6],
+    ["etoile", "Points retirés par nouvelle étoile (2, 3, 4…)", 4], ["noir", "Liste noire : bonus utilisable au maximum", 0]];
+  const noir = (s) => !!s.listeNoire || (Number(s.etoiles) || 0) >= MAX;
+  const COULEURS = ["", "#a16207", "#c2410c", "#7e22ce", "#dc2626"]; // 1 à 4 étoiles
   const regles = () => Object.fromEntries(REGLES.map(([k, , d]) => [k, window.app?.store?.state?.config?.regleBonus?.[k] ?? d]));
   // même formule que l'application (75 % contrôles, 25 % Activité), sans la colonne bonus
   const moyenne = (n) => {
@@ -56,7 +59,7 @@
     let max = Math.min(R.plafond, moy0 + R.gain);
     if (faible) max = Math.max(R.seuil, max);
     if (fort) max = 20;
-    let reste = quart(disponible(s, sem));
+    let reste = quart(Math.min(disponible(s, sem), noir(s) ? R.noir : Infinity));
     const peut = (c) => notes[c] <= 19.75 && moyenne({ ...notes, [c]: notes[c] + 0.25 }) <= max + 1e-9;
     const monter = (c) => { notes[c] += 0.25; gains[c] = (gains[c] || 0) + 0.25; reste -= 0.25; };
     while (reste >= 0.25 && "activite" in notes && notes.activite + 0.25 <= R.act && peut("activite")) monter("activite");
@@ -155,7 +158,7 @@
     // toute la classe : chaque note avant → après ; élèves étoilés en tête
     const avantApres = (a, b) => a === b ? (a ?? "—") : `${a} → ${b}`;
     const moy = (x) => Object.keys(notesDe(x, sem)).length ? moyenne(notesDe(x, sem)).toFixed(2) : null;
-    const lignes = classe.map((s, i) => [s.nom, "⭐".repeat(Number(s.etoiles) || 0), Math.round(solde(s, sem) * 100) / 100,
+    const lignes = classe.map((s, i) => [s.nom, (noir(s) ? "⚫" : "") + "⭐".repeat(Number(s.etoiles) || 0), Math.round(solde(s, sem) * 100) / 100,
       ...Object.keys(NOMS).map((c) => avantApres(note(s, sem, c), note(copie[i], sem, c))),
       avantApres(moy(s), moy(copie[i]))]).sort((a, b) => b[1].length - a[1].length);
     tableau(`Aperçu avant validation (${sem}) : rien n’est encore modifié`,
@@ -189,7 +192,8 @@
 
     function badges() {
       section.querySelectorAll(".pp-el").forEach((j) => {
-        const n = Number(trouver(j.dataset.mat)?.etoiles) || 0, vu = j.querySelector(".pp-etoiles");
+        const s = trouver(j.dataset.mat), n = Number(s?.etoiles) || 0, vu = j.querySelector(".pp-etoiles");
+        j.style.background = s && noir(s) ? "#000" : COULEURS[n] || "";
         const texte = "★".repeat(n);
         if (vu && vu.textContent === texte) return;
         vu?.remove();
@@ -288,20 +292,20 @@
       const s = trouver(mat);
       if (!s) return;
       const sem = semestre, classe = app.store.getClassStudents(document.getElementById("pp-cls").value);
-      const n = Number(s.etoiles) || 0, actuel = s.notes?.[sem]?.cahier ?? "";
+      const n = Number(s.etoiles) || 0, actuel = s.notes?.[sem]?.cahier ?? "", parEtoile = regles().etoile;
       boite = el("div", { style: "position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;width:min(420px,94vw);background:#fff;color:#0f172a;border:2px solid #14324a;border-radius:12px;padding:12px;box-shadow:0 8px 30px #0005;text-align:center" });
       const mdp = el("input", { type: "password", placeholder: "Mot de passe TP", hidden: autorise });
       const motif = el("select");
       ["Bavardage", "Téléphone", "Déplacement sans autorisation", "Manque de respect", "Usage interdit du poste", "Autre"].forEach((m) => motif.append(el("option", { textContent: m, value: m })));
       const historique = el("ul", { style: "text-align:left;max-height:110px;overflow:auto;margin:6px 0" });
       (s.perturbations || []).forEach((p) => historique.append(el("li", { textContent: `${p.date} : ${p.motif} (−${p.points ?? RETRAIT}${(p.prel || []).map((x) => `, ${x.pts} pris sur ${RETRAIT_SUR[x.ctrl]}`).join("")})` })));
-      const points = el("input", { type: "number", min: RETRAIT, max: 20, step: 0.25, value: RETRAIT, readOnly: n === 0, style: "width:80px" });
+      const points = el("input", { type: "number", min: parEtoile, max: 20, step: 0.25, value: parEtoile, readOnly: n === 0, style: "width:80px" });
       const changer = (pas) => {
         if (!permis(mdp)) return;
         const nouveau = Math.min(MAX, Math.max(0, n + pas));
         if (nouveau === n) return;
-        const retrait = n === 0 ? RETRAIT : num(points.value);
-        if (pas > 0 && (retrait === null || retrait < RETRAIT || retrait > 20)) return app.showToast(`Points à retirer : de ${RETRAIT} à 20.`);
+        const retrait = n === 0 ? parEtoile : num(points.value);
+        if (pas > 0 && (retrait === null || retrait < parEtoile || retrait > 20)) return app.showToast(`Points à retirer : de ${parEtoile} à 20.`);
         s.etoiles = nouveau;
         s.perturbations = s.perturbations || [];
         if (pas > 0) {
@@ -325,8 +329,16 @@
       const choixSem = el("select");
       ["S1", "S2"].forEach((x) => choixSem.append(el("option", { value: x, textContent: x })));
       choixSem.value = sem; choixSem.onchange = () => { semestre = choixSem.value; ouvrir(mat); };
+      const liste = el("button", { type: "button", style: "display:block;margin:6px auto;padding:8px 14px;color:#fff;background:" + (noir(s) ? "#15803d" : "#000"),
+        textContent: noir(s) ? "✅ Retirer de la liste noire" : "⚫ Mettre sur la liste noire", onclick: () => {
+          if (!permis(mdp)) return;
+          if (n >= MAX) return app.showToast("5 étoiles : retirez d’abord une étoile.");
+          if (!window.confirm(`${s.listeNoire ? "Retirer" : "Mettre"} ${s.nom} ${s.listeNoire ? "de" : "sur"} la liste noire ?`)) return;
+          s.listeNoire = !s.listeNoire;
+          app.store.save(); ouvrir(mat); badges();
+        } });
       boite.append(
-        el("b", { textContent: s.nom }),
+        el("b", { textContent: s.nom }), liste,
         el("div", { textContent: "★".repeat(n) + "☆".repeat(MAX - n), style: "font-size:1.8rem;color:#d97706" }),
         el("div", { textContent: `${n} étoile(s) — retirés (${sem}) : ${retires(s, sem)} — bonus cumulé : ${num(actuel) || 0} — disponible : ${solde(s, sem)}` }),
         el("div", {}), 
