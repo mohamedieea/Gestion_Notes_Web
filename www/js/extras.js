@@ -16,7 +16,7 @@
       <h2>Fiche de notes</h2><p><b>${h(s.nom)}</b><br>Classe ${h(c)} — N° ${n} — Massar ${h(s.matricule)}</p>
       <table><tr><th></th><th>Semestre 1</th><th>Semestre 2</th></tr>${lignes}
       <tr><th>Moyenne</th><td><b>${moy(s,"S1") ?? "-"}</b></td><td><b>${moy(s,"S2") ?? "-"}</b></td></tr></table>
-      <p>Absences : ${(s.absences || []).length} séance(s)</p><p class="sign"><span>L’enseignant</span><span>Le parent / tuteur</span></p></section>`;
+      <p>Absences : ${(s.absences || []).length} séance(s) — Étoiles : ${Number(s.etoiles) || 0}</p><p class="sign"><span>L’enseignant</span><span>Le parent / tuteur</span></p></section>`;
   }
   function imprimer(liste) {
     if (!liste.length) return alert("Aucun élève.");

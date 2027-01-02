@@ -711,7 +711,7 @@ class AppController {
           date_debut: document.getElementById("qa-date-debut").value,
           date_fin: document.getElementById("qa-date-fin").value,
           max_essais: parseInt(document.getElementById("qa-max-essais").value, 10) || 3,
-          lien_quiz: document.getElementById("qa-lien-quiz").value.trim() || "systeme/index.html"
+          lien_quiz: document.getElementById("qa-lien-quiz").value.trim() || "www/systeme/index.html"
         };
 
         // Écriture dans le store principal (comportement inchangé)
@@ -1854,7 +1854,7 @@ class AppController {
       storeCfg.lien_quiz ||
         (multiCfg && multiCfg.lien_quiz) ||
         (profCfg && profCfg["qa-lien-quiz"]) ||
-        "systeme/index.html"
+        "www/systeme/index.html"
     );
   }
   // ==================== FIN PATCH 2 ====================

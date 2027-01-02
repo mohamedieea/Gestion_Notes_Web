@@ -115,21 +115,21 @@
     const PROFILES_KEY    = "gn_quiz_profiles_local_v1";
 
     const DEFAULT_QUIZ_META = {
-      systeme:  { label: "Système d'exploitation", link: "systeme/index.html" },
-      word:     { label: "Microsoft Word",         link: "qcm-word/1/qcm1.html" },
-      excel:    { label: "Microsoft Excel",        link: "qcm-excel/1/qcm1.html" },
-      "word-1": { label: "Word — Quiz 1",          link: "qcm-word/1/qcm1.html" },
-      "word-2": { label: "Word — Quiz 2",          link: "qcm-word/2/qcm2.html" },
-      "word-3": { label: "Word — Quiz 3",          link: "qcm-word/3/qcm3.html" },
-      "word-4": { label: "Word — Quiz 4",          link: "qcm-word/4/qcm4.html" },
-      "word-5": { label: "Word — Quiz 5",          link: "qcm-word/5/qcm5.html" },
-      "word-6": { label: "Word — Quiz 6",          link: "qcm-word/6/qcm6.html" },
-      "excel-1": { label: "Excel — Quiz 1",        link: "qcm-excel/1/qcm1.html" },
-      "excel-2": { label: "Excel — Quiz 2",        link: "qcm-excel/2/qcm2.html" },
-      "excel-3": { label: "Excel — Quiz 3",        link: "qcm-excel/3/qcm3.html" },
-      "excel-4": { label: "Excel — Quiz 4",        link: "qcm-excel/4/qcm4.html" },
-      "excel-5": { label: "Excel — Quiz 5",        link: "qcm-excel/5/qcm5.html" },
-      "excel-6": { label: "Excel — Quiz 6",        link: "qcm-excel/6/qcm6.html" }
+      systeme:  { label: "Système d'exploitation", link: "www/systeme/index.html" },
+      word:     { label: "Microsoft Word",         link: "www/qcm-word/1/qcm1.html" },
+      excel:    { label: "Microsoft Excel",        link: "www/qcm-excel/1/qcm1.html" },
+      "word-1": { label: "Word — Quiz 1",          link: "www/qcm-word/1/qcm1.html" },
+      "word-2": { label: "Word — Quiz 2",          link: "www/qcm-word/2/qcm2.html" },
+      "word-3": { label: "Word — Quiz 3",          link: "www/qcm-word/3/qcm3.html" },
+      "word-4": { label: "Word — Quiz 4",          link: "www/qcm-word/4/qcm4.html" },
+      "word-5": { label: "Word — Quiz 5",          link: "www/qcm-word/5/qcm5.html" },
+      "word-6": { label: "Word — Quiz 6",          link: "www/qcm-word/6/qcm6.html" },
+      "excel-1": { label: "Excel — Quiz 1",        link: "www/qcm-excel/1/qcm1.html" },
+      "excel-2": { label: "Excel — Quiz 2",        link: "www/qcm-excel/2/qcm2.html" },
+      "excel-3": { label: "Excel — Quiz 3",        link: "www/qcm-excel/3/qcm3.html" },
+      "excel-4": { label: "Excel — Quiz 4",        link: "www/qcm-excel/4/qcm4.html" },
+      "excel-5": { label: "Excel — Quiz 5",        link: "www/qcm-excel/5/qcm5.html" },
+      "excel-6": { label: "Excel — Quiz 6",        link: "www/qcm-excel/6/qcm6.html" }
     };
 
     let appState          = null;
@@ -163,15 +163,15 @@
       const mWord = url.match(/qcm-word\/(\d+)\//i);
       if (mWord) {
         const n = mWord[1];
-        return { label: `Word — Quiz ${n}`, link: url || `qcm-word/${n}/qcm${n}.html` };
+        return { label: `Word — Quiz ${n}`, link: url || `www/qcm-word/${n}/qcm${n}.html` };
       }
       const mExcel = url.match(/qcm-excel\/(\d+)\//i);
       if (mExcel) {
         const n = mExcel[1];
-        return { label: `Excel — Quiz ${n}`, link: url || `qcm-excel/${n}/qcm${n}.html` };
+        return { label: `Excel — Quiz ${n}`, link: url || `www/qcm-excel/${n}/qcm${n}.html` };
       }
       if (/systeme/i.test(url) || /systeme/i.test(key)) {
-        return { label: "Système d'exploitation", link: url || "systeme/index.html" };
+        return { label: "Système d'exploitation", link: url || "www/systeme/index.html" };
       }
       if (DEFAULT_QUIZ_META[key]) {
         return { label: DEFAULT_QUIZ_META[key].label, link: url || DEFAULT_QUIZ_META[key].link };
@@ -182,14 +182,14 @@
         const n = mKey[2];
         return {
           label: `${fam === "word" ? "Word" : "Excel"} — Quiz ${n}`,
-          link: url || `qcm-${fam}/${n}/qcm${n}.html`
+          link: url || `www/qcm-${fam}/${n}/qcm${n}.html`
         };
       }
-      return { label: key || "Quiz", link: url || "systeme/index.html" };
+      return { label: key || "Quiz", link: url || "www/systeme/index.html" };
     }
 
     function normaliserLienQuiz(lien, fallbackKey) {
-      const url = (lien || "").trim().replace(/^(\.?\/)?(www\/)+/i, '');
+      const url = (lien || "").trim();
       if (url && url !== "index.html" && url !== "index_2.html") return url;
       return inferQuizMeta(fallbackKey, "").link;
     }
@@ -567,7 +567,7 @@
       const frame     = document.getElementById("quiz-frame");
       const banner    = document.getElementById("active-quiz-banner");
 
-      const url = quizObj.lien_quiz;
+      const url = String(quizObj.lien_quiz).replace(/^(\.\/|\/)?www\//i, ""); // la page est déjà dans www/
       activeQuizResolvedUrl      = url;
       activeQuizAttemptToken     = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       lastRecordedAttemptSig     = "";
@@ -812,6 +812,6 @@
 <script src="js/observation.js"></script>
 <script src="js/quiz-points.js"></script>
   <script src="formation/liste.js"></script>
-  <script src="js/formations-eleve.js?v=2"></script>
+  <script src="js/formations-eleve.js"></script>
 </body>
 </html>

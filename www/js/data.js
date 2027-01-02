@@ -287,7 +287,7 @@ class DataStore {
 
     const actVal = parseNum(noteObj.activite);
     const tpVal = noteObj.cc3 !== "" && noteObj.cc3 !== undefined ? noteObj.cc3 : noteObj.tp;
-    const otherVals = [noteObj.cc1, noteObj.cc2, noteObj.cahier, tpVal, noteObj.cc4]
+    const otherVals = [noteObj.cc1, noteObj.cc2, tpVal, noteObj.cc4]
       .map(parseNum)
       .filter((v) => v !== null);
 
